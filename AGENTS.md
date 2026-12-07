@@ -12,7 +12,7 @@ Buscador de películas y series que muestra en qué plataformas de streaming est
 - `apps/web`: React 19 + Vite + React Router + Tailwind CSS v4. Estado global con Context.
 - `apps/api`: Node + Express 5, patrón model / repository / service / controller / middleware.
 - `packages/shared`: esquemas Zod y constantes usados por front y back.
-- Datos: **un único proyecto de Supabase compartido por todo el equipo** (Postgres + Auth), accedido solo desde el backend con `@supabase/supabase-js`.
+- Datos: **un único proyecto de Supabase** (Postgres + Auth), accedido solo desde el backend con `@supabase/supabase-js`.
 - Tests: Vitest en ambos lados; supertest para endpoints.
 - Mails: Resend. Los mails de la cuenta (recuperar contraseña, cambiar mail) salen por SMTP con nodemailer (Gmail en desarrollo).
 
@@ -110,14 +110,14 @@ Otras reglas:
 - Los valores de `packages/shared/src/constants` deben coincidir con los enums de la base.
 - Streaming Availability API tiene 100 requests por día: nunca consultarla por cada búsqueda; cachear en `disponibilidad`.
 
-### La base es compartida por los 5
+### Cambios en la base
 
 - El esquema solo se cambia con una migración nueva en `supabase/migrations/`. Nunca desde el dashboard. Nunca editar una migración ya mergeada: crear otra.
-- **Nadie corre `supabase db push` a mano.** Las migraciones las aplica el workflow `Migraciones` de GitHub Actions cuando se mergean a `main`. En cada PR, el CI las prueba antes en una base temporal.
-- **Migración primero:** si una HU necesita cambiar el esquema, la migración va en un PR chico y aparte (con las constantes de `packages/shared` si cambian). Se mergea, el CI la aplica, y recién ahí se sigue con la HU sobre la base ya actualizada.
-- **Toda migración debe ser compatible con el código que ya está en `main` y en las ramas de los demás**, porque se aplica a la base que todos usan en ese momento. Agregar tablas, columnas nullable o con default, e índices: sí. Renombrar o borrar columnas y tablas: en dos PRs (primero se agrega lo nuevo y se migra el código; cuando nadie usa lo viejo, se borra).
+- **Nadie corre `supabase db push` a mano.** Las migraciones las aplica la integración de GitHub de Supabase cuando se mergean a `main`. En cada PR, el CI las prueba antes en una base temporal.
+- **Migración primero:** si una HU necesita cambiar el esquema, las migraciones van en un PR aparte de la HU (si son varias, un commit por migración), con las constantes de `packages/shared` si cambian. Se mergea, la integración de Supabase las aplica, y recién ahí se sigue con la HU sobre la base ya actualizada.
+- **Toda migración debe ser compatible con el código que ya está en `main`**, porque se aplica antes de que se mergee la HU. Agregar tablas, columnas nullable o con default, e índices: sí. Renombrar o borrar columnas y tablas: en dos PRs (primero se agrega lo nuevo y se migra el código; cuando nadie usa lo viejo, se borra).
 - Antes de mergear un PR con migración, actualizar la rama con `main`. Si `main` tiene una migración con timestamp posterior a la tuya y la tuya depende de ella, recrear la tuya con `npm run db:new-migration` para que quede última.
-- **Nunca** borrar, truncar ni modificar datos masivamente sin avisar al equipo. Los agentes de IA no deben ejecutar SQL ni scripts que escriban en la base sin confirmación explícita de la persona.
+- **Nunca** borrar, truncar ni modificar datos masivamente sin confirmarlo antes. Los agentes de IA no deben ejecutar SQL ni scripts que escriban en la base sin confirmación explícita de la persona.
 - Los datos de prueba se cargan con usuarios propios y se limpian después. No tocar datos de otros.
 - Los tests **nunca** se conectan a Supabase: se mockean los repositories.
 - Este proyecto es el de desarrollo. Producción, cuando exista, será un proyecto separado.
