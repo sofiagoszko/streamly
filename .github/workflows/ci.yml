@@ -53,7 +53,7 @@ jobs:
 
       # Levanta un Postgres de Supabase descartable (los runners de GitHub tienen Docker)
       # y aplica todas las migraciones y el seed desde cero. Si una migración tiene un
-      # error, el PR falla acá y no llega nunca a la base compartida.
+      # error, el PR falla acá y no llega nunca a la base del proyecto.
       - name: Levantar base temporal
         run: npx supabase db start
 

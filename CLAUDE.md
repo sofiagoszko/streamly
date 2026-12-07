@@ -10,7 +10,7 @@ Las convenciones, el stack y las reglas de capas están en `AGENTS.md` (importad
 
 - Un solo archivo de test: `npm test -w apps/api -- src/routes/busqueda.routes.test.js` (igual con `apps/web`). Agregar `-t "<descripción>"` para un solo caso.
 - `npm run check` no compila. El CI además corre `npm run build` y valida los mensajes de commit con commitlint; correr `npm run build` si se tocó el front o `packages/shared`.
-- `npm run job -w apps/api` todavía no existe: no hay carpeta `jobs/` ni script `job` en `apps/api/package.json`.
+- Los jobs disponibles para `npm run job -w apps/api -- <nombre>` son `syncAvailability` y `sendNotifications` (registrados en `apps/api/src/jobs/index.js`).
 - Hooks de husky: `pre-commit` corre prettier sobre lo staged (lint-staged) y `commit-msg` corre commitlint (tipos `feat|fix|chore|refactor|docs|test`, encabezado de hasta 100 caracteres).
 
 ## Cómo encaja todo

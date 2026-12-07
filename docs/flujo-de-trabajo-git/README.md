@@ -4,7 +4,7 @@ Cómo llevar un cambio desde una rama hasta `main`. Para el formato de los mensa
 
 ## Ramas
 
-- **`main`** es la única rama permanente. Siempre tiene que andar: el CI la verifica en cada push y, si un merge trae migraciones, el workflow `Migraciones` las aplica a la base compartida.
+- **`main`** es la única rama permanente. Siempre tiene que andar: el CI la verifica en cada push y, si un merge trae migraciones, la integración de GitHub de Supabase las aplica a la base.
 - Nadie pushea directo a `main`. Todo entra por pull request.
 - Cada HU o tarea se trabaja en su propia rama, que sale de `main` y vuelve a `main`.
 
@@ -112,11 +112,11 @@ Quien aprobó el PR lo mergea con **Create a merge commit**. La rama no se borra
 Si la HU necesita cambiar el esquema:
 
 1. Crear la migración con `npm run db:new-migration -- <nombre>` en una rama aparte, por ejemplo `chore/migracion-aviso-watchlist`.
-2. Abrir un PR chico solo con la migración (y las constantes de `packages/shared` si cambian).
-3. Al mergearlo, el workflow `Migraciones` la aplica a la base compartida. Nadie corre `supabase db push` a mano.
+2. Abrir un PR solo con las migraciones (si son varias, un commit por migración) y las constantes de `packages/shared` si cambian.
+3. Al mergearlo, la integración de GitHub de Supabase las aplica a la base. Nadie corre `supabase db push` a mano.
 4. Recién entonces seguir con la HU en otra rama.
 
-Las reglas completas (compatibilidad con `main`, renombrar en dos pasos, orden de los timestamps) están en [AGENTS.md](../../AGENTS.md#la-base-es-compartida-por-los-5).
+Las reglas completas (compatibilidad con `main`, renombrar en dos pasos, orden de los timestamps) están en [AGENTS.md](../../AGENTS.md#cambios-en-la-base).
 
 ## Qué no hacer
 
