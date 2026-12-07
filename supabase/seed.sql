@@ -1,5 +1,6 @@
 -- Datos iniciales. Idempotente: se puede correr más de una vez.
--- El workflow Migraciones lo aplica en la base compartida con --include-seed.
+-- Lo aplica el CI en la base temporal. La base del proyecto ya tiene estos datos: si se
+-- agregan datos nuevos, van también en una migración para que lleguen a la base.
 
 insert into public.fuente_datos (nombre, url, texto_atribucion) values
   ('TMDB', 'https://www.themoviedb.org',
