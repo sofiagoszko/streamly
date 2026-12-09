@@ -31,9 +31,10 @@ jobs:
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          PR_JSON: ${{ steps.release.outputs.pr }}
           CI_RUN: ${{ github.event.workflow_run.html_url }}
         run: |
+          PR=$(jq -r '.number' <<< "$PR_JSON")
           SHA=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
           for CHECK in "Lint, formato, tests y build" "Migraciones en una base temporal"; do
             gh api "repos/$GITHUB_REPOSITORY/check-runs" \
@@ -49,8 +50,9 @@ jobs:
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          PR_JSON: ${{ steps.release.outputs.pr }}
         run: |
+          PR=$(jq -r '.number' <<< "$PR_JSON")
           for INTENTO in 1 2 3 4 5; do
             gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --rebase && exit 0
             sleep 10
