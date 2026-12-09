@@ -13,16 +13,16 @@ const TAMANIOS_LOGO = {
 
 const tileClassName = `${TOOLTIP_TRIGGER_CLASS_NAME} inline-flex rounded-field border border-border bg-surface p-1 ${FOCUS_RING_CLASS_NAME}`;
 
-function ContenidoTile({ plataforma, size, inactiva = false, mostrarNombreOculto = true }) {
+function ContenidoTile({ plataforma, size, inactiva = false }) {
   return (
     <>
       <LogoPlataforma plataforma={plataforma} size={TAMANIOS_LOGO[size]} inactiva={inactiva} />
-      {mostrarNombreOculto && <span className="sr-only">{plataforma.nombre}</span>}
+      <span className="sr-only">{plataforma.nombre}</span>
     </>
   );
 }
 
-function TarjetaNoPropia({ plataforma, size, mostrarNombreOculto }) {
+function TarjetaNoPropia({ plataforma, size }) {
   const tooltipId = useId();
 
   return (
@@ -33,32 +33,15 @@ function TarjetaNoPropia({ plataforma, size, mostrarNombreOculto }) {
       aria-describedby={tooltipId}
       className={`${tileClassName} cursor-not-allowed`}
     >
-      <ContenidoTile
-        plataforma={plataforma}
-        size={size}
-        inactiva
-        mostrarNombreOculto={mostrarNombreOculto}
-      />
+      <ContenidoTile plataforma={plataforma} size={size} inactiva />
       <Tooltip id={tooltipId}>No tenés {plataforma.nombre} en tus plataformas</Tooltip>
     </div>
   );
 }
 
-export function TarjetaDisponibilidad({
-  plataforma,
-  esPropia,
-  nombreTitulo,
-  size = 'md',
-  mostrarNombreOculto = true,
-}) {
+export function TarjetaDisponibilidad({ plataforma, esPropia, nombreTitulo, size = 'md' }) {
   if (!esPropia) {
-    return (
-      <TarjetaNoPropia
-        plataforma={plataforma}
-        size={size}
-        mostrarNombreOculto={mostrarNombreOculto}
-      />
-    );
+    return <TarjetaNoPropia plataforma={plataforma} size={size} />;
   }
 
   const destino = obtenerDestinoPlataforma(plataforma);
@@ -66,11 +49,7 @@ export function TarjetaDisponibilidad({
   if (!destino) {
     return (
       <div role="group" tabIndex={0} aria-label={plataforma.nombre} className={tileClassName}>
-        <ContenidoTile
-          plataforma={plataforma}
-          size={size}
-          mostrarNombreOculto={mostrarNombreOculto}
-        />
+        <ContenidoTile plataforma={plataforma} size={size} />
         <Tooltip decorative>Disponible en {plataforma.nombre}</Tooltip>
       </div>
     );
@@ -87,11 +66,7 @@ export function TarjetaDisponibilidad({
       aria-label={etiqueta}
       className={`${tileClassName} transition-colors duration-150 hover:border-primary`}
     >
-      <ContenidoTile
-        plataforma={plataforma}
-        size={size}
-        mostrarNombreOculto={mostrarNombreOculto}
-      />
+      <ContenidoTile plataforma={plataforma} size={size} />
       <span
         aria-hidden="true"
         className="absolute -top-1.5 -right-1.5 inline-flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-surface"

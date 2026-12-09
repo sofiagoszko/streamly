@@ -8,6 +8,8 @@ export const ETIQUETAS_OFERTA = Object.freeze({
   [TIPO_OFERTA.COMPRA]: 'Compra',
 });
 
+export const MAX_IDIOMAS_VISIBLES = 8;
+
 export function formatearNombreRegion(codigo) {
   const nombre = NOMBRES_REGION[codigo];
   return nombre ? `${nombre} (${codigo})` : codigo;

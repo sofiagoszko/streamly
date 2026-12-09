@@ -85,7 +85,7 @@ describe('streamingAvailability.integration', () => {
     ]);
   });
 
-  it('normaliza los idiomas de audio y subtítulos con su nombre en español sin duplicados ni códigos inválidos', async () => {
+  it('normaliza los idiomas de audio y subtítulos a códigos ISO 639 sin duplicados ni códigos inválidos', async () => {
     vi.stubGlobal(
       'fetch',
       responder({
@@ -117,8 +117,8 @@ describe('streamingAvailability.integration', () => {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: 'https://www.netflix.com/title/1',
-        audios: ['Inglés', 'Español'],
-        subtitulos: ['Español', 'Portugués'],
+        audios: ['en', 'es'],
+        subtitulos: ['es', 'pt'],
       },
     ]);
   });

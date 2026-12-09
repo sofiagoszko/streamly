@@ -5,7 +5,8 @@ const envMock = vi.hoisted(() => ({
 }));
 
 vi.mock('../config/env.config.js', () => envMock);
-vi.mock('../integrations/streamingAvailability.integration.js', () => ({
+vi.mock('../integrations/streamingAvailability.integration.js', async (importOriginal) => ({
+  extraerIdiomas: (await importOriginal()).extraerIdiomas,
   obtenerOfertas: vi.fn(),
 }));
 vi.mock('../repositories/disponibilidad.repository.js', () => ({
@@ -138,6 +139,8 @@ describe('sincronizarDisponibilidad', () => {
         service: { id: 'netflix' },
         type: 'subscription',
         link: 'https://www.netflix.com/title/1',
+        audios: [{ language: 'spa' }, { language: 'eng' }],
+        subtitles: [{ locale: { language: 'spa' } }],
       },
       {
         service: { id: 'disney' },
@@ -156,6 +159,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-10-01T00:00:00.000Z',
         verificadaEn: '2026-10-16T00:00:00.000Z',
         vigente: true,
+        audios: null,
+        subtitulos: null,
       },
       {
         tituloId: 42,
@@ -167,6 +172,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-09-01T00:00:00.000Z',
         verificadaEn: '2026-10-16T00:00:00.000Z',
         vigente: true,
+        audios: ['es'],
+        subtitulos: [],
       },
     ]);
 
@@ -190,6 +197,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-10-01T00:00:00.000Z',
         verificadaEn: AHORA.toISOString(),
         vigente: true,
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
       {
         tituloId: 42,
@@ -201,6 +210,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: AHORA.toISOString(),
         verificadaEn: AHORA.toISOString(),
         vigente: true,
+        audios: [],
+        subtitulos: [],
       },
       {
         tituloId: 42,
@@ -212,7 +223,34 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-09-01T00:00:00.000Z',
         verificadaEn: AHORA.toISOString(),
         vigente: false,
+        audios: ['es'],
+        subtitulos: [],
       },
+    ]);
+  });
+
+  it('une los idiomas de las opciones repetidas de una misma plataforma y tipo de oferta', async () => {
+    streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
+      {
+        service: { id: 'netflix' },
+        type: 'subscription',
+        link: 'https://www.netflix.com/title/1',
+        audios: [{ language: 'spa' }],
+        subtitles: [{ locale: { language: 'eng' } }],
+      },
+      {
+        service: { id: 'netflix' },
+        type: 'subscription',
+        link: 'https://www.netflix.com/title/1',
+        audios: [{ language: 'eng' }, { language: 'und' }],
+        subtitles: 'formato inesperado',
+      },
+    ]);
+
+    await sincronizarDisponibilidad({ ahora: AHORA });
+
+    expect(disponibilidadRepository.guardarOfertas).toHaveBeenCalledWith([
+      expect.objectContaining({ plataformaId: 10, audios: ['es', 'en'], subtitulos: ['en'] }),
     ]);
   });
 

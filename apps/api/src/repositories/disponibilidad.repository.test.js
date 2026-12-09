@@ -26,6 +26,8 @@ describe('disponibilidad.repository', () => {
           detectada_en: '2026-10-01T00:00:00.000Z',
           verificada_en: '2026-10-17T00:00:00.000Z',
           vigente: true,
+          audios: ['es', 'en'],
+          subtitulos: [],
         },
       ],
       error: null,
@@ -42,8 +44,35 @@ describe('disponibilidad.repository', () => {
         detectadaEn: new Date('2026-10-01T00:00:00.000Z'),
         verificadaEn: new Date('2026-10-17T00:00:00.000Z'),
         vigente: true,
+        audios: ['es', 'en'],
+        subtitulos: [],
       },
     ]);
+  });
+
+  it('devuelve los idiomas en null cuando todavía no se consultaron', async () => {
+    mockearConsulta(supabaseAdmin.from, {
+      data: [
+        {
+          titulo_id: 42,
+          plataforma_id: 10,
+          region: 'AR',
+          tipo_oferta: 'suscripcion',
+          deep_link: null,
+          fuente_id: 3,
+          detectada_en: '2026-10-01T00:00:00.000Z',
+          verificada_en: '2026-10-17T00:00:00.000Z',
+          vigente: true,
+          audios: null,
+          subtitulos: null,
+        },
+      ],
+      error: null,
+    });
+
+    const [disponibilidad] = await disponibilidadRepository.listarPorTituloYRegion(42, 'AR');
+
+    expect(disponibilidad).toMatchObject({ audios: null, subtitulos: null });
   });
 
   it('guarda snapshots completos con la clave natural', async () => {
@@ -60,6 +89,8 @@ describe('disponibilidad.repository', () => {
         detectadaEn: new Date('2026-10-01T00:00:00.000Z'),
         verificadaEn: VERIFICADA_EN,
         vigente: true,
+        audios: ['es'],
+        subtitulos: ['es', 'en'],
       },
     ]);
 
@@ -75,6 +106,8 @@ describe('disponibilidad.repository', () => {
           detectada_en: '2026-10-01T00:00:00.000Z',
           verificada_en: VERIFICADA_EN.toISOString(),
           vigente: true,
+          audios: ['es'],
+          subtitulos: ['es', 'en'],
         },
       ],
       { onConflict: 'titulo_id,plataforma_id,region,tipo_oferta' },
@@ -105,7 +138,7 @@ describe('disponibilidad.repository', () => {
     });
   });
 
-  it('guarda deep links sin modificar detectada_en ni vigente', async () => {
+  it('guarda deep links e idiomas sin modificar detectada_en ni vigente', async () => {
     const builder = mockearConsulta(supabaseAdmin.from, SIN_DATOS);
 
     await disponibilidadRepository.guardarDeepLinks([
@@ -117,11 +150,13 @@ describe('disponibilidad.repository', () => {
         deepLink: null,
         fuenteId: 2,
         verificadaEn: VERIFICADA_EN,
+        audios: ['es', 'en'],
+        subtitulos: [],
       },
     ]);
 
     const [filas, opciones] = builder.upsert.mock.calls[0];
-    expect(filas).toEqual([
+    expect(filas).toStrictEqual([
       {
         titulo_id: 10,
         plataforma_id: 1,
@@ -130,6 +165,8 @@ describe('disponibilidad.repository', () => {
         deep_link: null,
         fuente_id: 2,
         verificada_en: VERIFICADA_EN.toISOString(),
+        audios: ['es', 'en'],
+        subtitulos: [],
       },
     ]);
     expect(filas[0]).not.toHaveProperty('detectada_en');

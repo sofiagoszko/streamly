@@ -1,24 +1,24 @@
 import { useMemo } from 'react';
 import { REGION_SOURCE } from '@buscador/shared/constants';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { NotFoundPage } from '../../app/NotFoundPage.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { Chip } from '../../components/ui/Chip.jsx';
 import { ExternalLink } from '../../components/ui/ExternalLink.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Poster } from '../../components/ui/Poster.jsx';
 import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
-import { ArrowUpRightIcon, BookmarkIcon, StarIcon } from '../../components/ui/icons.jsx';
+import { ArrowUpRightIcon } from '../../components/ui/icons.jsx';
 import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
-import { formatearPuntuacion } from '../../utils/formatearPuntuacion.js';
 import { useRegion } from '../../contexts/region/RegionContext.js';
 import { useSession } from '../../contexts/session/SessionContext.js';
 import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../busqueda/busqueda.constants.js';
 import { useDetalleTitulo } from './useDetalleTitulo.js';
 import { AttributionDisponibilidad } from '../../components/ui/Attribution.jsx';
+import { BotonWatchlist } from '../watchlist/BotonWatchlist.jsx';
 import { ComparadorRegiones } from './ComparadorRegiones.jsx';
+import { DatosDetalle } from './DatosDetalle.jsx';
 import { DetalleTituloCargando } from './DetalleTituloCargando.jsx';
 import { LeyendaDisponibilidad } from './LeyendaDisponibilidad.jsx';
 import { marcarPlataformasPropias } from './detalle.constants.js';
@@ -26,7 +26,6 @@ import { ListaOfertas } from './ListaOfertas.jsx';
 import { VolverBusqueda } from './VolverBusqueda.jsx';
 import { useDisponibilidad } from './useDisponibilidad.js';
 import { useDistincionPropias } from './useDistincionPropias.js';
-import { RUTAS } from '../../app/rutas.js';
 import { API_ERROR_CODES } from '../../services/api.service.js';
 import { useWatchlistTitle } from '../watchlist/useWatchlistTitle.js';
 
@@ -41,7 +40,7 @@ export function PaginaDetalleTitulo() {
     error: errorDisponibilidad,
     reintentar: reintentarDisponibilidad,
   } = useDisponibilidad({ tipo, tmdbId, region, regionLoading });
-  const { user, loading: cargandoSesion } = useSession();
+  const { user } = useSession();
   const {
     agregado,
     estadoCargado: estadoWatchlistCargado,
@@ -80,7 +79,6 @@ export function PaginaDetalleTitulo() {
   }
 
   const nombre = titulo.nombre ?? 'Título no disponible';
-  const puntuacion = formatearPuntuacion(titulo.puntuacion);
 
   return (
     <section className="space-y-8">
@@ -102,44 +100,16 @@ export function PaginaDetalleTitulo() {
         <div className="flex flex-col gap-6">
           <div className="space-y-3">
             <Chip>{ETIQUETAS_TIPO_TITULO_SINGULAR[titulo.tipo] ?? 'Título'}</Chip>
-            <PageHeader titulo={nombre} size="hero" />
-          </div>
-
-          <div className="space-y-2">
-            {cargandoSesion && (
-              <p role="status" className="text-sm text-muted">
-                Cargando el estado de tu watchlist…
-              </p>
-            )}
-            {!cargandoSesion && !user && (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted">Iniciá sesión para guardar este título.</span>
-                <Link
-                  to={RUTAS.INICIAR_SESION}
-                  className={`${LINK_CLASS_NAME} rounded-sm underline`}
-                >
-                  Iniciar sesión
-                </Link>
-              </div>
-            )}
-            {user && cargandoWatchlist && (
-              <p role="status" className="text-sm text-muted">
-                Consultando tu watchlist…
-              </p>
-            )}
-            {user && estadoWatchlistCargado && (
-              <Button
-                onClick={alternarWatchlist}
-                loading={actualizandoWatchlist}
-                loadingText="Guardando…"
-                variant={agregado ? 'outline' : 'primary'}
-                size="compact"
-                fullWidth={false}
-              >
-                <BookmarkIcon className={`size-4 ${agregado ? 'fill-current' : ''}`} />
-                {agregado ? 'Quitar de mi watchlist' : 'Agregar a mi watchlist'}
-              </Button>
-            )}
+            <div className="flex items-start gap-3">
+              <PageHeader titulo={nombre} size="hero" />
+              <BotonWatchlist
+                agregado={agregado}
+                estadoCargado={estadoWatchlistCargado}
+                cargando={cargandoWatchlist}
+                actualizando={actualizandoWatchlist}
+                onAlternar={alternarWatchlist}
+              />
+            </div>
             {user && errorWatchlist && (
               <Alert onRetry={reintentarWatchlist}>
                 {errorWatchlist}
@@ -149,19 +119,7 @@ export function PaginaDetalleTitulo() {
             )}
           </div>
 
-          <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
-            <DatoTitulo etiqueta="Año">{titulo.anio ?? 'Año no disponible'}</DatoTitulo>
-            <DatoTitulo etiqueta="Puntuación">
-              {puntuacion ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <StarIcon className="size-4 fill-rating text-rating" />
-                  {puntuacion}
-                </span>
-              ) : (
-                'Puntuación no disponible'
-              )}
-            </DatoTitulo>
-          </dl>
+          <DatosDetalle anio={titulo.anio} puntuacion={titulo.puntuacion} />
 
           <div className="space-y-2">
             <SectionTitle>Sinopsis</SectionTitle>
@@ -220,18 +178,8 @@ export function PaginaDetalleTitulo() {
               />
             )}
 
-            {!cargandoDisponibilidad && !errorDisponibilidad && enlaceTmdb && (
-              <ExternalLink
-                href={enlaceTmdb}
-                className={`${LINK_CLASS_NAME} inline-flex items-center gap-1.5 rounded-sm text-sm`}
-              >
-                Ver disponibilidad en TMDB
-                <ArrowUpRightIcon className="size-4" />
-              </ExternalLink>
-            )}
-
             {!regionLoading && (
-              <div className="border-t border-border pt-6">
+              <div className="border-border">
                 <ComparadorRegiones
                   tipo={tipo}
                   tmdbId={tmdbId}
@@ -244,19 +192,21 @@ export function PaginaDetalleTitulo() {
               </div>
             )}
 
-            <AttributionDisponibilidad />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <AttributionDisponibilidad />
+              {!cargandoDisponibilidad && !errorDisponibilidad && enlaceTmdb && (
+                <ExternalLink
+                  href={enlaceTmdb}
+                  className={`${LINK_CLASS_NAME} inline-flex items-center gap-1 rounded-sm text-xs`}
+                >
+                  Ver disponibilidad en TMDB
+                  <ArrowUpRightIcon className="size-3.5" />
+                </ExternalLink>
+              )}
+            </div>
           </div>
         </div>
       </Card>
     </section>
-  );
-}
-
-function DatoTitulo({ etiqueta, children }) {
-  return (
-    <Card tone="inset" padding="sm">
-      <dt className="text-sm text-muted">{etiqueta}</dt>
-      <dd className="mt-1 font-semibold">{children}</dd>
-    </Card>
   );
 }

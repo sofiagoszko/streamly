@@ -73,9 +73,13 @@ function mapearOfertas({
       continue;
     }
     const deepLink = esDeepLinkDePlataforma(oferta.link, { tmdbProviderId }) ? oferta.link : null;
+    const { audios, subtitulos } = streamingAvailabilityIntegration.extraerIdiomas(oferta);
 
     const clave = claveOferta({ plataformaId: plataforma.id, tipoOferta });
-    if (ofertasUnicas.has(clave)) {
+    const repetida = ofertasUnicas.get(clave);
+    if (repetida) {
+      repetida.audios = [...new Set([...repetida.audios, ...audios])];
+      repetida.subtitulos = [...new Set([...repetida.subtitulos, ...subtitulos])];
       continue;
     }
 
@@ -90,6 +94,8 @@ function mapearOfertas({
       detectadaEn: existente?.vigente ? existente.detectadaEn : ahora,
       verificadaEn: ahora,
       vigente: true,
+      audios,
+      subtitulos,
     });
   }
 

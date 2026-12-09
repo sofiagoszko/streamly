@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { TIPOS_OFERTA } from '@buscador/shared/constants';
+import { CODIGO_IDIOMA_PATTERN, TIPOS_OFERTA } from '@buscador/shared/constants';
 import { httpUrlSchema, regionSchema } from '@buscador/shared/schemas';
 
 export const DISPONIBILIDAD_COLUMNS =
-  'titulo_id, plataforma_id, region, tipo_oferta, deep_link, fuente_id, detectada_en, verificada_en, vigente';
+  'titulo_id, plataforma_id, region, tipo_oferta, deep_link, fuente_id, detectada_en, verificada_en, vigente, audios, subtitulos';
 export const DISPONIBILIDAD_PRIMARY_KEY = 'titulo_id,plataforma_id,region,tipo_oferta';
 
 export function claveOferta({ plataformaId, tipoOferta }) {
@@ -21,6 +21,8 @@ export function fromRow(row) {
     detectadaEn: new Date(row.detectada_en),
     verificadaEn: new Date(row.verificada_en),
     vigente: row.vigente,
+    audios: row.audios ?? null,
+    subtitulos: row.subtitulos ?? null,
   };
 }
 
@@ -39,6 +41,8 @@ export function toSnapshotRow(oferta) {
     detectada_en: toIsoString(oferta.detectadaEn),
     verificada_en: toIsoString(oferta.verificadaEn),
     vigente: oferta.vigente,
+    audios: oferta.audios ?? null,
+    subtitulos: oferta.subtitulos ?? null,
   };
 }
 
@@ -52,10 +56,12 @@ export function toDeepLinkRow(disponibilidad) {
     deep_link: disponibilidad.deepLink,
     fuente_id: disponibilidad.fuenteId,
     verificada_en: toIsoString(disponibilidad.verificadaEn),
+    audios: disponibilidad.audios,
+    subtitulos: disponibilidad.subtitulos,
   };
 }
 
-const idiomasPlataformaSchema = z.array(z.string().min(1)).nullable();
+const idiomasPlataformaSchema = z.array(z.string().regex(CODIGO_IDIOMA_PATTERN)).nullable();
 
 export const disponibilidadSchema = z.object({
   region: regionSchema,

@@ -1,20 +1,9 @@
 import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
 import { ETIQUETAS_OFERTA } from './detalle.constants.js';
+import { IdiomasDisponibles } from './IdiomasDisponibles.jsx';
 import { ListaPlataformasOferta } from './ListaPlataformasOferta.jsx';
 
-function idiomasDisponiblesEnOfertas(ofertas) {
-  const plataformas = ofertas.flatMap((oferta) =>
-    oferta.plataformas.map(({ plataforma }) => plataforma),
-  );
-  return (
-    plataformas.length === 0 ||
-    plataformas.some((plataforma) => plataforma.audios !== null || plataforma.subtitulos !== null)
-  );
-}
-
 export function ListaOfertas({ ofertas, nombreTitulo, etiquetaLista = 'Plataformas disponibles' }) {
-  const idiomasDisponibles = idiomasDisponiblesEnOfertas(ofertas);
-
   return (
     <div className="space-y-4">
       {ofertas.map(({ tipoOferta, plataformas }) => {
@@ -29,14 +18,11 @@ export function ListaOfertas({ ofertas, nombreTitulo, etiquetaLista = 'Plataform
               plataformas={plataformas}
               nombreTitulo={nombreTitulo}
               etiqueta={`${etiquetaLista}: ${etiquetaOferta}`}
-              mostrarIdiomas={idiomasDisponibles}
             />
           </section>
         );
       })}
-      {!idiomasDisponibles && (
-        <p className="text-sm text-muted">Los idiomas no están disponibles por el momento.</p>
-      )}
+      <IdiomasDisponibles ofertas={ofertas} />
     </div>
   );
 }
