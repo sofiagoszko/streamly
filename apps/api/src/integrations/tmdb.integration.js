@@ -39,6 +39,10 @@ const ofertasCache = createTtlCache({
   ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
   maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES,
 });
+const detallesCache = createTtlCache({
+  ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
+  maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES,
+});
 const creditosCache = createTtlCache({
   ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
   maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES,
@@ -271,23 +275,25 @@ export async function obtenerDetalle(tipo, tmdbId) {
     throw new TypeError(`Tipo de título inválido: ${tipo}`);
   }
 
-  let response;
-  try {
-    response = await tmdbRequest(`/${ruta}/${tmdbId}`, { language: TMDB_LANGUAGE });
-  } catch (error) {
-    if (esNoEncontrado(error)) {
-      throw new NotFoundError('No se encontró el título solicitado');
+  return detallesCache.getOrSet(`${tipo}:${tmdbId}`, async () => {
+    let response;
+    try {
+      response = await tmdbRequest(`/${ruta}/${tmdbId}`, { language: TMDB_LANGUAGE });
+    } catch (error) {
+      if (esNoEncontrado(error)) {
+        throw new NotFoundError('No se encontró el título solicitado');
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  return {
-    ...normalizarBase(response, tipo),
-    sinopsis: obtenerTexto(response?.overview),
-    generosTmdb: (Array.isArray(response?.genres) ? response.genres : [])
-      .map((genero) => genero?.id)
-      .filter(Number.isInteger),
-  };
+    return {
+      ...normalizarBase(response, tipo),
+      sinopsis: obtenerTexto(response?.overview),
+      generosTmdb: (Array.isArray(response?.genres) ? response.genres : [])
+        .map((genero) => genero?.id)
+        .filter(Number.isInteger),
+    };
+  });
 }
 
 function normalizarOfertasDeRegion(datosRegion) {

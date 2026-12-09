@@ -2,3 +2,5 @@ package-lock.json
 dist/
 coverage/
 supabase/
+CHANGELOG.md
+.release-please-manifest.json

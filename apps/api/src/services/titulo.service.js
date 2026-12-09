@@ -1,3 +1,4 @@
+import { CODIGOS_REGION_SOPORTADOS } from '@buscador/shared/constants';
 import { env } from '../config/env.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
@@ -62,7 +63,9 @@ export async function obtenerDisponibilidad({ tipo, tmdbId, region = env.DEFAULT
     region: codigoRegion,
     ofertasPorRegion,
     plataformasActivas,
-    completarDeepLinks: deepLinkService.agregarDeepLinks,
+    completarDeepLinks: CODIGOS_REGION_SOPORTADOS.includes(codigoRegion)
+      ? deepLinkService.agregarDeepLinks
+      : deepLinkService.agregarDeepLinksGuardados,
   });
 }
 

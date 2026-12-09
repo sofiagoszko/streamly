@@ -9,8 +9,6 @@ const regionCache = createTtlCache({
   maxEntries: GEOIP_CONFIG.CACHE_MAX_ENTRIES,
 });
 
-const BASE_URL = 'https://api.country.is/';
-const TIMEOUT_MS = 3000;
 const NON_PUBLIC_IPS = new BlockList();
 
 for (const [address, prefix] of [
@@ -58,9 +56,9 @@ export async function getRegionByIp(ip) {
 async function fetchRegion(normalizedIp) {
   let response;
   try {
-    response = await fetch(new URL(encodeURIComponent(normalizedIp), BASE_URL), {
+    response = await fetch(new URL(encodeURIComponent(normalizedIp), GEOIP_CONFIG.BASE_URL), {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(GEOIP_CONFIG.TIMEOUT_MS),
     });
   } catch (error) {
     throw new ExternalServiceError('la ubicación por IP', error);

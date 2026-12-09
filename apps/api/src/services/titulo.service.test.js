@@ -77,6 +77,27 @@ describe('tituloService.obtenerDisponibilidad', () => {
     expect(resultado.region).toBe('AR');
   });
 
+  it('usa solo los deep links guardados en una región no soportada, sin gastar cupo', async () => {
+    tmdbIntegration.obtenerOfertas.mockResolvedValue({
+      NZ: {
+        enlaceTmdb: null,
+        ofertas: [{ tmdbProviderId: 8, tipoOferta: 'suscripcion', logoPath: '/netflix.jpg' }],
+      },
+    });
+
+    const resultado = await tituloService.obtenerDisponibilidad({
+      tipo: 'pelicula',
+      tmdbId: 1,
+      region: 'NZ',
+    });
+
+    expect(deepLinkService.agregarDeepLinksGuardados).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'pelicula', tmdbId: 1, region: 'NZ' }),
+    );
+    expect(deepLinkService.agregarDeepLinks).not.toHaveBeenCalled();
+    expect(resultado.region).toBe('NZ');
+  });
+
   it('propaga el error si falla agregarDeepLinks', async () => {
     tmdbIntegration.obtenerOfertas.mockResolvedValue({});
     deepLinkService.agregarDeepLinks.mockRejectedValue(new DatabaseError());

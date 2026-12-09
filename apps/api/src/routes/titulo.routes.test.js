@@ -9,6 +9,7 @@ import * as plataformaRepository from '../repositories/plataforma.repository.js'
 import * as sincronizacionRepository from '../repositories/sincronizacion.repository.js';
 import * as tituloRepository from '../repositories/titulo.repository.js';
 import * as authRepository from '../repositories/auth.repository.js';
+import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import { ExternalServiceError, NotFoundError } from '../errors/index.js';
 import { USUARIO } from '../test/fixtures.js';
 
@@ -219,6 +220,17 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
     });
 
     consoleError.mockRestore();
+  });
+
+  it('responde 429 cuando una IP supera el límite de consultas de detalle', async () => {
+    const app = createApp();
+    let response;
+    for (let intento = 0; intento <= TMDB_CONFIG.RATE_LIMIT_DETALLE.maxRequests; intento += 1) {
+      response = await request(app).get(`/api/titulos/pelicula/${intento + 100}`);
+    }
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
   });
 });
 

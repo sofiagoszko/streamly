@@ -1,15 +1,22 @@
 import { env } from '../config/env.config.js';
-import { STREAMING_AVAILABILITY_CONFIG } from '../config/streamingAvailability.config.js';
+import {
+  STREAMING_AVAILABILITY_CONFIG,
+  TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY,
+  TMDB_PROVIDER_ID_POR_SERVICIO,
+} from '../config/streamingAvailability.config.js';
 import { DatabaseError } from '../errors/index.js';
 import * as streamingAvailabilityIntegration from '../integrations/streamingAvailability.integration.js';
+import { claveOferta } from '../models/disponibilidad.model.js';
 import * as disponibilidadRepository from '../repositories/disponibilidad.repository.js';
 import * as fuenteDatosRepository from '../repositories/fuenteDatos.repository.js';
 import * as plataformaRepository from '../repositories/plataforma.repository.js';
 import * as sincronizacionRepository from '../repositories/sincronizacion.repository.js';
 import * as verificacionDisponibilidadRepository from '../repositories/verificacionDisponibilidad.repository.js';
 import * as watchlistRepository from '../repositories/watchlist.repository.js';
+import { getUtcDayWindow } from '../utils/date.js';
+import { esDeepLinkDePlataforma } from './deepLink.validator.js';
 
-const FUENTE_DATOS = 'Streaming Availability';
+const FUENTE_DATOS = STREAMING_AVAILABILITY_CONFIG.FUENTE_SINCRONIZACION;
 
 function claveCombinacion({ tituloId, region }) {
   return String(tituloId) + ':' + region;
@@ -46,23 +53,6 @@ function ordenarPorUltimaVerificacion(combinaciones, verificaciones) {
   });
 }
 
-function claveOferta({ plataformaId, tipoOferta }) {
-  return String(plataformaId) + ':' + tipoOferta;
-}
-
-function crearDeepLink(link) {
-  if (typeof link !== 'string' || link.length > 500) {
-    return null;
-  }
-
-  try {
-    const url = new URL(link);
-    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 function mapearOfertas({
   ofertas,
   combinacion,
@@ -75,15 +65,14 @@ function mapearOfertas({
   const ofertasUnicas = new Map();
 
   for (const oferta of ofertas) {
-    const tmdbProviderId =
-      STREAMING_AVAILABILITY_CONFIG.TMDB_PROVIDER_ID_POR_SERVICIO[oferta.service.id];
-    const tipoOferta = STREAMING_AVAILABILITY_CONFIG.TIPO_OFERTA_POR_TIPO[oferta.type];
+    const tmdbProviderId = TMDB_PROVIDER_ID_POR_SERVICIO[oferta.service.id];
+    const tipoOferta = TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[oferta.type];
     const plataforma = plataformasPorProvider.get(tmdbProviderId);
-    const deepLink = crearDeepLink(oferta.link);
 
-    if (!plataforma || !tipoOferta || !deepLink) {
+    if (!plataforma || !tipoOferta) {
       continue;
     }
+    const deepLink = esDeepLinkDePlataforma(oferta.link, { tmdbProviderId }) ? oferta.link : null;
 
     const clave = claveOferta({ plataformaId: plataforma.id, tipoOferta });
     if (ofertasUnicas.has(clave)) {
@@ -107,16 +96,10 @@ function mapearOfertas({
   return [...ofertasUnicas.values()];
 }
 
-function obtenerVentanaUtc(ahora) {
-  const inicio = new Date(ahora);
-  inicio.setUTCHours(0, 0, 0, 0);
-  const fin = new Date(inicio);
-  fin.setUTCDate(fin.getUTCDate() + 1);
-  return { inicio: inicio.toISOString(), fin: fin.toISOString() };
-}
-
 function formatearErrores(errores) {
-  return errores.length > 0 ? errores.join('\n').slice(0, 8000) : null;
+  return errores.length > 0
+    ? errores.join('\n').slice(0, STREAMING_AVAILABILITY_CONFIG.MAX_LARGO_ERROR_SINCRONIZACION)
+    : null;
 }
 
 async function finalizarEjecucion(sincronizacionId, { ahora, errores, avisosGenerados = 0 }) {
@@ -235,7 +218,7 @@ export async function sincronizarDisponibilidad({ ahora = new Date() } = {}) {
       throw new Error('No hay plataformas activas para guardar la disponibilidad');
     }
 
-    const { inicio, fin } = obtenerVentanaUtc(sincronizacion.iniciadaEn ?? ahora);
+    const { start: inicio, end: fin } = getUtcDayWindow(sincronizacion.iniciadaEn ?? ahora);
     let siguienteCombinacion = 0;
     let cupoAgotado = false;
     let errorFatal;

@@ -1,10 +1,9 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.config.js';
+import { SMTP_CONFIG } from '../config/mail.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 
 const SERVICIO = 'el servicio de mails';
-const TIMEOUT_MS = 10_000;
-const PUERTO_SMTP_SEGURO = 465;
 
 let transporter;
 
@@ -19,11 +18,11 @@ function obtenerTransporter() {
   transporter ??= nodemailer.createTransport({
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
-    secure: env.SMTP_PORT === PUERTO_SMTP_SEGURO,
+    secure: env.SMTP_PORT === SMTP_CONFIG.PUERTO_SEGURO,
     auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
-    connectionTimeout: TIMEOUT_MS,
-    greetingTimeout: TIMEOUT_MS,
-    socketTimeout: TIMEOUT_MS,
+    connectionTimeout: SMTP_CONFIG.TIMEOUT_MS,
+    greetingTimeout: SMTP_CONFIG.TIMEOUT_MS,
+    socketTimeout: SMTP_CONFIG.TIMEOUT_MS,
   });
   return transporter;
 }

@@ -1,6 +1,10 @@
 import { MINUTOS_VENCIMIENTO_ENLACE } from '@buscador/shared/constants';
 
 export const RUTAS_API_AUTH = Object.freeze({
+  SESION: '/auth/session',
+  REGISTRO: '/auth/sign-up',
+  INICIO_SESION: '/auth/sign-in',
+  CIERRE_SESION: '/auth/sign-out',
   RECUPERAR_PASSWORD: '/auth/password-recovery',
   RESTABLECER_PASSWORD: '/auth/password-reset',
   CAMBIAR_PASSWORD: '/auth/password-change',

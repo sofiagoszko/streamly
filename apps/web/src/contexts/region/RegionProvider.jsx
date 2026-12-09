@@ -4,6 +4,7 @@ import { regionSchema } from '@buscador/shared/schemas';
 import { request } from '../../services/api.service.js';
 import { useSession } from '../session/SessionContext.js';
 import { RegionContext } from './RegionContext.js';
+import { RUTA_API_REGION } from './region.constants.js';
 
 /** Mantiene la región resuelta por la API durante la sesión actual. */
 export function RegionProvider({ children }) {
@@ -21,7 +22,7 @@ export function RegionProvider({ children }) {
       return;
     }
     let cancelled = false;
-    request('/region')
+    request(RUTA_API_REGION)
       .then((data) => {
         if (!cancelled) {
           const region = regionSchema.safeParse(data?.region);

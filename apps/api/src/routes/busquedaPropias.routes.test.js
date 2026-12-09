@@ -7,6 +7,7 @@ import * as usuarioPlataformaRepository from '../repositories/usuarioPlataforma.
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import * as busquedaService from '../services/busqueda.service.js';
 import * as regionService from '../services/region.service.js';
+import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 import { NETFLIX, USUARIO } from '../test/fixtures.js';
 
@@ -317,5 +318,26 @@ describe('registro de búsquedas en plataformas propias', () => {
       ),
     );
     consoleError.mockRestore();
+  });
+});
+
+describe('límite por IP de la búsqueda en plataformas propias', () => {
+  it('responde 429 cuando una IP supera el límite y no busca en TMDB', async () => {
+    const app = createApp();
+    let res;
+    for (let intento = 0; intento <= TMDB_CONFIG.RATE_LIMIT_BUSQUEDA.maxRequests; intento += 1) {
+      res = await request(app).get('/api/busqueda/propias').set('Cookie', COOKIE_SESION);
+    }
+    busquedaService.buscarTitulos.mockClear();
+
+    const bloqueada = await request(app)
+      .get('/api/busqueda/propias')
+      .set('Cookie', COOKIE_SESION)
+      .query({ q: 'Alien' });
+
+    expect(res.status).toBe(429);
+    expect(bloqueada.status).toBe(429);
+    expect(bloqueada.body.error.code).toBe('RATE_LIMITED');
+    expect(busquedaService.buscarTitulos).not.toHaveBeenCalled();
   });
 });

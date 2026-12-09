@@ -11,7 +11,7 @@ Las convenciones, el stack y las reglas de capas están en `AGENTS.md` (importad
 - Un solo archivo de test: `npm test -w apps/api -- src/routes/busqueda.routes.test.js` (igual con `apps/web`). Agregar `-t "<descripción>"` para un solo caso.
 - `npm run check` no compila. El CI además corre `npm run build` y valida los mensajes de commit con commitlint; correr `npm run build` si se tocó el front o `packages/shared`.
 - Los jobs disponibles para `npm run job -w apps/api -- <nombre>` son `syncAvailability` y `sendNotifications` (registrados en `apps/api/src/jobs/index.js`).
-- Hooks de husky: `pre-commit` corre prettier sobre lo staged (lint-staged) y `commit-msg` corre commitlint (tipos `feat|fix|chore|refactor|docs|test`, encabezado de hasta 100 caracteres).
+- Hooks de husky: `pre-commit` corre prettier sobre lo staged (lint-staged) y `commit-msg` corre commitlint (tipos `feat|fix|chore|refactor|docs|test`, encabezado de hasta 150 caracteres).
 
 ## Cómo encaja todo
 
@@ -42,6 +42,7 @@ Las convenciones, el stack y las reglas de capas están en `AGENTS.md` (importad
 
 - Las guías del equipo están en `docs/`: [flujo de trabajo con git](docs/flujo-de-trabajo-git/README.md) (ramas, PRs, revisión, CI y migraciones) y [guía de commits](docs/guia-de-commits/README.md).
 - Cada PR lo revisa una sola persona. Esa persona aprueba y mergea apenas el CI está en verde y la rama está al día con `main`. La rama no se borra.
+- La versión la maneja release-please (`.github/workflows/release.yml`, `release-please-config.json` y `.release-please-manifest.json`): no editar a mano `version` en `package.json`, el manifest ni el `CHANGELOG.md`.
 
 ## Entorno local
 

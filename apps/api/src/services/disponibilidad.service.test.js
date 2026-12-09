@@ -216,6 +216,20 @@ describe('sincronizarDisponibilidad', () => {
     ]);
   });
 
+  it('guarda la oferta sin deep link si el enlace no es de la plataforma o no es https', async () => {
+    streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
+      { service: { id: 'netflix' }, type: 'subscription', link: 'https://otro-sitio.com/1' },
+      { service: { id: 'disney' }, type: 'subscription', link: 'http://www.disneyplus.com/1' },
+    ]);
+
+    await sincronizarDisponibilidad({ ahora: AHORA });
+
+    expect(disponibilidadRepository.guardarOfertas).toHaveBeenCalledWith([
+      expect.objectContaining({ plataformaId: 10, deepLink: null, vigente: true }),
+      expect.objectContaining({ plataformaId: 12, deepLink: null, vigente: true }),
+    ]);
+  });
+
   it('usa la región configurada y procesa por separado un título seguido en varias regiones', async () => {
     envMock.env.DEFAULT_REGION = 'MX';
     watchlistRepository.listarTitulosConAvisosActivos.mockResolvedValue([

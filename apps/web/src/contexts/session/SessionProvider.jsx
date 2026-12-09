@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RUTAS_API_AUTH } from '../../features/auth/auth.constants.js';
 import { request } from '../../services/api.service.js';
 import { SessionContext } from './SessionContext.js';
 
 async function fetchCurrentUser() {
-  const data = await request('/auth/session').catch(() => null);
+  const data = await request(RUTAS_API_AUTH.SESION).catch(() => null);
   return data?.user ?? null;
 }
 
@@ -30,19 +31,25 @@ export function SessionProvider({ children }) {
   }, []);
 
   const signUp = useCallback(async ({ email, password }) => {
-    const data = await request('/auth/sign-up', { method: 'POST', body: { email, password } });
+    const data = await request(RUTAS_API_AUTH.REGISTRO, {
+      method: 'POST',
+      body: { email, password },
+    });
     setUser(data.user);
     return data.user;
   }, []);
 
   const signIn = useCallback(async ({ email, password }) => {
-    const data = await request('/auth/sign-in', { method: 'POST', body: { email, password } });
+    const data = await request(RUTAS_API_AUTH.INICIO_SESION, {
+      method: 'POST',
+      body: { email, password },
+    });
     setUser(data.user);
     return data.user;
   }, []);
 
   const signOut = useCallback(async () => {
-    await request('/auth/sign-out', { method: 'POST' }).catch(() => null);
+    await request(RUTAS_API_AUTH.CIERRE_SESION, { method: 'POST' }).catch(() => null);
     setUser(null);
   }, []);
 
