@@ -43,15 +43,33 @@ async function finalizarConsulta(sincronizacionId, error) {
   }
 }
 
+const cuposAgotados = new Map();
+
+function cupoAgotado(limite) {
+  const ahora = Date.now();
+  for (const [limiteAgotado, renovacion] of cuposAgotados) {
+    if (renovacion <= ahora) {
+      cuposAgotados.delete(limiteAgotado);
+    } else if (limiteAgotado >= limite) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function consultarConReserva({
   tipo,
   tmdbId,
   region,
-  limite = STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_PER_DAY,
+  limite = STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY,
 }) {
   // Sin credenciales no hay consulta externa que reservar.
   if (!env.STREAMING_AVAILABILITY_API_KEY) {
     return streamingAvailabilityIntegration.obtenerDeepLinks({ tipo, tmdbId, region });
+  }
+
+  if (cupoAgotado(limite)) {
+    return null;
   }
 
   const sincronizacion = await sincronizacionRepository.iniciar();
@@ -69,6 +87,7 @@ async function consultarConReserva({
     );
 
     if (!reservada) {
+      cuposAgotados.set(limite, Date.parse(fin));
       errorConsulta = 'Límite diario de ' + limite + ' consultas de disponibilidad alcanzado.';
       return null;
     }
@@ -199,7 +218,7 @@ async function resolverDeepLinks({ tipo, tmdbId, region, enlazables }) {
 
   const limite = completos
     ? STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_IDIOMAS_PER_DAY
-    : STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_PER_DAY;
+    : STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY;
 
   let opciones;
   try {

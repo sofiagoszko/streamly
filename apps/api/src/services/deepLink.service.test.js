@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DatabaseError, ExternalServiceError } from '../errors/index.js';
 import { STREAMING_AVAILABILITY_CONFIG } from '../config/streamingAvailability.config.js';
 import * as streamingAvailabilityIntegration from '../integrations/streamingAvailability.integration.js';
@@ -173,7 +173,7 @@ describe('agregarDeepLinks', () => {
     expect(sincronizacionRepository.reservarConsultaDisponibilidad).toHaveBeenCalledWith(5, {
       inicio: '2026-10-20T00:00:00.000Z',
       fin: '2026-10-21T00:00:00.000Z',
-      limite: STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_PER_DAY,
+      limite: STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY,
     });
     expect(streamingAvailabilityIntegration.obtenerDeepLinks).toHaveBeenCalledTimes(1);
     expect(sincronizacionRepository.finalizar).toHaveBeenCalledWith(5, {
@@ -199,7 +199,62 @@ describe('agregarDeepLinks', () => {
     ]);
     expect(sincronizacionRepository.finalizar).toHaveBeenCalledWith(5, {
       finalizadaEn: expect.any(String),
-      error: expect.stringContaining(String(STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_PER_DAY)),
+      error: expect.stringContaining(
+        String(STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY),
+      ),
+    });
+  });
+
+  it('deja siempre una parte del cupo diario para el job de sincronización', () => {
+    expect(STREAMING_AVAILABILITY_CONFIG.RESERVA_CUPO_SINCRONIZACION).toBeGreaterThan(0);
+    expect(STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY).toBe(
+      STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_PER_DAY -
+        STREAMING_AVAILABILITY_CONFIG.RESERVA_CUPO_SINCRONIZACION,
+    );
+    expect(STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_IDIOMAS_PER_DAY).toBeLessThanOrEqual(
+      STREAMING_AVAILABILITY_CONFIG.MAX_REQUESTS_INTERACTIVAS_PER_DAY,
+    );
+  });
+
+  describe('con el cupo del día agotado', () => {
+    function empezarDia(momento) {
+      vi.setSystemTime(new Date(momento));
+      sincronizacionRepository.iniciar.mockResolvedValue({ id: 5, iniciadaEn: momento });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      sincronizacionRepository.reservarConsultaDisponibilidad.mockResolvedValue(false);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('no crea otra fila de sincronización ni consulta al proveedor hasta que se renueva el cupo', async () => {
+      empezarDia('2026-11-02T06:00:00.000Z');
+      await agregarDeepLinks(consulta());
+      const resultado = await agregarDeepLinks(consulta());
+
+      expect(sincronizacionRepository.iniciar).toHaveBeenCalledTimes(1);
+      expect(sincronizacionRepository.reservarConsultaDisponibilidad).toHaveBeenCalledTimes(1);
+      expect(streamingAvailabilityIntegration.obtenerDeepLinks).not.toHaveBeenCalled();
+      expect(deepLinksDe(resultado)).toEqual({
+        'Netflix:suscripcion': null,
+        'Amazon Prime Video:suscripcion': null,
+      });
+    });
+
+    it('vuelve a reservar cupo al día siguiente', async () => {
+      empezarDia('2026-11-05T06:00:00.000Z');
+      await agregarDeepLinks(consulta());
+
+      empezarDia('2026-11-06T00:00:01.000Z');
+      sincronizacionRepository.reservarConsultaDisponibilidad.mockResolvedValue(true);
+      await agregarDeepLinks(consulta());
+
+      expect(sincronizacionRepository.iniciar).toHaveBeenCalledTimes(2);
+      expect(streamingAvailabilityIntegration.obtenerDeepLinks).toHaveBeenCalledTimes(1);
     });
   });
 
