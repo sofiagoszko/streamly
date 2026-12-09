@@ -41,8 +41,8 @@ Las convenciones, el stack y las reglas de capas están en `AGENTS.md` (importad
 ## Flujo de trabajo
 
 - Las guías del equipo están en `docs/`: [flujo de trabajo con git](docs/flujo-de-trabajo-git/README.md) (ramas, PRs, revisión, CI y migraciones) y [guía de commits](docs/guia-de-commits/README.md).
-- Cada PR lo revisa una sola persona. Esa persona aprueba y mergea apenas el CI está en verde y la rama está al día con `main`. La rama no se borra.
-- La versión la maneja release-please (`.github/workflows/release.yml`, `release-please-config.json` y `.release-please-manifest.json`): no editar a mano `version` en `package.json`, el manifest ni el `CHANGELOG.md`.
+- Cada PR lo revisa una sola persona. Esa persona aprueba y mergea apenas el CI está en verde y la rama está al día con `main`. GitHub borra la rama sola al mergear.
+- La versión la maneja release-please (`.github/workflows/release.yml`, `release-please-config.json` y `.release-please-manifest.json`): después de cada merge a `main` con el CI en verde, el workflow mergea solo el PR de release y publica el tag. No editar a mano `version` en `package.json`, el manifest ni el `CHANGELOG.md`.
 
 ## Entorno local
 
