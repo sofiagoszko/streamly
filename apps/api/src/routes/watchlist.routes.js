@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import { tituloParamsSchema } from '@buscador/shared/schemas';
+import { RATE_LIMIT_AGREGAR_WATCHLIST } from '../config/watchlist.config.js';
 import * as watchlistController from '../controllers/watchlist.controller.js';
+import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { requireSession } from '../middlewares/requireSession.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { watchlistQuerySchema } from '../models/watchlist.model.js';
 
 export const watchlistRoutes = Router();
+
+const limitarAgregar = rateLimit(RATE_LIMIT_AGREGAR_WATCHLIST);
 
 watchlistRoutes.use(requireSession);
 watchlistRoutes.get('/', validate({ query: watchlistQuerySchema }), watchlistController.listar);
@@ -16,6 +20,7 @@ watchlistRoutes.get(
 );
 watchlistRoutes.put(
   '/:tipo/:tmdbId',
+  limitarAgregar,
   validate({ params: tituloParamsSchema }),
   watchlistController.agregar,
 );

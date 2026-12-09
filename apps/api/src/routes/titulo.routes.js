@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { REGION_PATTERN } from '@buscador/shared/constants';
 import { comparacionDisponibilidadQuerySchema, tituloParamsSchema } from '@buscador/shared/schemas';
 import { STREAMING_AVAILABILITY_CONFIG } from '../config/streamingAvailability.config.js';
+import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import * as tituloController from '../controllers/titulo.controller.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { requireSession } from '../middlewares/requireSession.middleware.js';
@@ -16,6 +17,7 @@ export const tituloRoutes = Router();
 
 const limitarDisponibilidad = rateLimit(STREAMING_AVAILABILITY_CONFIG.RATE_LIMIT_DISPONIBILIDAD);
 const limitarComparacion = rateLimit(STREAMING_AVAILABILITY_CONFIG.RATE_LIMIT_COMPARACION);
+const limitarDetalle = rateLimit(TMDB_CONFIG.RATE_LIMIT_DETALLE);
 
 tituloRoutes.get(
   '/:tipo/:tmdbId/disponibilidad/comparacion',
@@ -34,6 +36,7 @@ tituloRoutes.get(
 
 tituloRoutes.get(
   '/:tipo/:tmdbId',
+  limitarDetalle,
   validate({ params: tituloParamsSchema }),
   tituloController.obtenerDetalle,
 );

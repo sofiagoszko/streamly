@@ -28,4 +28,5 @@ export const TMDB_CONFIG = Object.freeze({
   RESULTADOS_POR_PAGINA: 20,
   RATE_LIMIT_BUSQUEDA: crearLimite(30),
   RATE_LIMIT_PERSONAS: crearLimite(30),
+  RATE_LIMIT_DETALLE: crearLimite(60),
 });

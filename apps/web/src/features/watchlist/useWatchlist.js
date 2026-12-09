@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../../contexts/session/SessionContext.js';
+import { getErrorMessage } from '../../services/api.service.js';
 import { listarWatchlist, quitarDeWatchlist } from './watchlist.api.js';
+import { MENSAJE_ERROR_WATCHLIST } from './watchlist.constants.js';
 
 const ESTADO_VACIO = {
   usuarioId: null,
@@ -72,7 +74,7 @@ export function useWatchlist() {
             usuarioId,
             cargando: false,
             cargandoMas: false,
-            error: error.message,
+            error: getErrorMessage(error, MENSAJE_ERROR_WATCHLIST),
           }));
         }
       });
@@ -124,7 +126,11 @@ export function useWatchlist() {
     } catch (error) {
       setEstado((actual) =>
         actual.usuarioId === usuarioId
-          ? { ...actual, cargandoMas: false, error: error.message }
+          ? {
+              ...actual,
+              cargandoMas: false,
+              error: getErrorMessage(error, MENSAJE_ERROR_WATCHLIST),
+            }
           : actual,
       );
     } finally {
@@ -172,7 +178,7 @@ export function useWatchlist() {
           );
         }
       } catch (error) {
-        let mensaje = error.message;
+        let mensaje = getErrorMessage(error, MENSAJE_ERROR_WATCHLIST);
         try {
           const data = await listarPrimeraPagina();
           setEstado((actual) =>

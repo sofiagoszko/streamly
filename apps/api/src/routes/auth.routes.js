@@ -12,6 +12,7 @@ import {
 import * as authController from '../controllers/auth.controller.js';
 import * as cuentaController from '../controllers/cuenta.controller.js';
 import {
+  RATE_LIMIT_CAMBIO_CUENTA,
   RATE_LIMIT_ENLACE_CUENTA,
   RATE_LIMIT_INICIO_SESION,
   RATE_LIMIT_RECUPERACION,
@@ -28,6 +29,9 @@ const limitarRecuperacion = rateLimit(RATE_LIMIT_RECUPERACION);
 const limitarRegistro = rateLimit(RATE_LIMIT_REGISTRO);
 const limitarInicioSesion = rateLimit(RATE_LIMIT_INICIO_SESION);
 const limitarEnlaceCuenta = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
+const limitarCambioPassword = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
+const limitarCambioMail = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
+const limitarEliminarCuenta = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 
 authRoutes.post(
   '/sign-up',
@@ -58,12 +62,14 @@ authRoutes.post(
 );
 authRoutes.post(
   '/password-change',
+  limitarCambioPassword,
   requireSession,
   validate({ body: passwordChangeSchema }),
   cuentaController.cambiarPassword,
 );
 authRoutes.post(
   '/email-change',
+  limitarCambioMail,
   requireSession,
   validate({ body: emailChangeSchema }),
   cuentaController.solicitarCambioMail,
@@ -77,6 +83,7 @@ authRoutes.post(
 );
 authRoutes.delete(
   '/account',
+  limitarEliminarCuenta,
   requireSession,
   validate({ body: accountDeletionSchema }),
   cuentaController.eliminarCuenta,

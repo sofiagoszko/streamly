@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { env } from '../config/env.config.js';
+import { RESEND_CONFIG } from '../config/mail.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 
 const SERVICIO = 'el servicio de avisos por mail';
-const URL_ENVIO = 'https://api.resend.com/emails';
-const TIMEOUT_MS = 10_000;
 
 // Resend recibe los adjuntos en Base64 y las imágenes que se muestran dentro del mail
 // se referencian con content_id (el mismo cid del HTML).
@@ -36,7 +35,7 @@ export async function sendEmail({ to, subject, html, text, attachments = [], ide
 
   let response;
   try {
-    response = await fetch(URL_ENVIO, {
+    response = await fetch(RESEND_CONFIG.URL_ENVIO, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -44,7 +43,7 @@ export async function sendEmail({ to, subject, html, text, attachments = [], ide
         ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }),
       },
       body,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(RESEND_CONFIG.TIMEOUT_MS),
     });
   } catch (error) {
     throw new ExternalServiceError(SERVICIO, error);

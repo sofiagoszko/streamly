@@ -13,6 +13,7 @@ import {
   RateLimitError,
 } from '../errors/index.js';
 import {
+  RATE_LIMIT_CAMBIO_CUENTA,
   RATE_LIMIT_INICIO_SESION,
   RATE_LIMIT_RECUPERACION,
   RATE_LIMIT_REGISTRO,
@@ -357,8 +358,8 @@ describe('POST /api/auth/sign-out', () => {
 const COOKIES_SESION = 'access_token=access-de-prueba; refresh_token=refresh-de-prueba';
 const TOKEN_ENLACE = 'token-del-enlace';
 
-function conSesion() {
-  authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+function conSesion(usuario = USUARIO) {
+  authRepository.obtenerUsuarioPorToken.mockResolvedValue(usuario);
 }
 
 describe('POST /api/auth/password-recovery', () => {
@@ -556,9 +557,11 @@ describe('POST /api/auth/password-change', () => {
 
 describe('POST /api/auth/email-change', () => {
   const NUEVO_EMAIL = 'nuevo@mail.com';
+  const OTRO_USUARIO = { ...USUARIO, id: 'b7d8e1c2-0000-4000-8000-000000000002' };
+  const USUARIO_REPETIDO = { ...USUARIO, id: 'b7d8e1c2-0000-4000-8000-000000000003' };
 
   it('verifica la contraseña y manda el enlace al mail nuevo', async () => {
-    conSesion();
+    conSesion(OTRO_USUARIO);
     authRepository.iniciarSesionConPassword.mockResolvedValue(SESION);
     authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
 
@@ -568,13 +571,34 @@ describe('POST /api/auth/email-change', () => {
       .send({ email: NUEVO_EMAIL, password: PASSWORD_VALIDA });
 
     expect(res.status).toBe(202);
-    expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
-      appMetadata: { mail_anterior: USUARIO.email },
+    expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(OTRO_USUARIO.id, {
+      appMetadata: { mail_anterior: OTRO_USUARIO.email },
     });
     expect(emailService.enviarConfirmacionCambioMail).toHaveBeenCalledWith(
       NUEVO_EMAIL,
       expect.stringContaining(`/confirmar-mail#token=${TOKEN_ENLACE}`),
     );
+  });
+
+  it('responde 429 si se pide otro cambio de mail enseguida y no manda otro mail', async () => {
+    conSesion(USUARIO_REPETIDO);
+    authRepository.iniciarSesionConPassword.mockResolvedValue(SESION);
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+    const app = createApp();
+
+    await request(app)
+      .post('/api/auth/email-change')
+      .set('Cookie', COOKIES_SESION)
+      .send({ email: NUEVO_EMAIL, password: PASSWORD_VALIDA });
+    const res = await request(app)
+      .post('/api/auth/email-change')
+      .set('Cookie', COOKIES_SESION)
+      .send({ email: 'otro@mail.com', password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+    expect(authRepository.generarEnlace).toHaveBeenCalledTimes(1);
+    expect(emailService.enviarConfirmacionCambioMail).toHaveBeenCalledTimes(1);
   });
 
   it('responde 409 si el mail ya está en uso y no manda nada', async () => {
@@ -638,6 +662,34 @@ describe('POST /api/auth/email-change/confirm', () => {
     expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
       appMetadata: { mail_anterior: null },
     });
+  });
+
+  it('si falla el aviso al mail anterior lo registra sin el mail del destinatario', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const causa = Object.assign(new Error(`Recipient rejected: ${USUARIO.email}`), {
+      code: 'EENVELOPE',
+    });
+    authRepository.verificarEnlace.mockResolvedValue({
+      user: NUEVO,
+      appMetadata: { mail_anterior: USUARIO.email },
+      sesion: null,
+    });
+    emailService.enviarAvisoCambioMail.mockRejectedValue(
+      new ExternalServiceError('el servicio de mails', causa),
+    );
+
+    const res = await request(createApp())
+      .post('/api/auth/email-change/confirm')
+      .send({ token: TOKEN_ENLACE });
+
+    expect(res.status).toBe(200);
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), {
+      code: 'EXTERNAL_SERVICE',
+      message: expect.any(String),
+      causa: 'EENVELOPE',
+    });
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(USUARIO.email);
+    consoleError.mockRestore();
   });
 
   it('renueva las cookies si la sesión abierta es del mismo usuario', async () => {
@@ -758,5 +810,24 @@ describe('límites por IP de registro e inicio de sesión', () => {
     expect(res.body.error.code).toBe('RATE_LIMITED');
     expect(authRepository.crearUsuario).not.toHaveBeenCalled();
     expect(authRepository.iniciarSesionConPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('límites por IP de los cambios de la cuenta', () => {
+  it.each([
+    ['post', '/api/auth/password-change'],
+    ['post', '/api/auth/email-change'],
+    ['delete', '/api/auth/account'],
+  ])('%s %s responde 429 si desde la misma IP se superan los intentos', async (metodo, ruta) => {
+    const app = createApp();
+
+    let res;
+    for (let i = 0; i <= RATE_LIMIT_CAMBIO_CUENTA.maxRequests; i++) {
+      res = await request(app)[metodo](ruta).send({ password: PASSWORD_VALIDA });
+    }
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+    expect(authRepository.obtenerUsuarioPorToken).not.toHaveBeenCalled();
   });
 });

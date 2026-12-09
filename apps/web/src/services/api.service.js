@@ -18,6 +18,10 @@ export class ApiError extends Error {
   }
 }
 
+export function getErrorMessage(error, fallbackMessage) {
+  return error instanceof ApiError ? error.message : fallbackMessage;
+}
+
 /**
  * Único punto de acceso del front a la API. Las cookies de sesión viajan solas
  * (mismo origen gracias al proxy de Vite). Devuelve `data` o lanza ApiError.

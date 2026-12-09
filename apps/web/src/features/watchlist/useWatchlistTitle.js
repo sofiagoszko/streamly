@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../../contexts/session/SessionContext.js';
+import { getErrorMessage } from '../../services/api.service.js';
 import { agregarAWatchlist, obtenerEstadoWatchlist, quitarDeWatchlist } from './watchlist.api.js';
+import { MENSAJE_ERROR_WATCHLIST } from './watchlist.constants.js';
 
 const ESTADO_VACIO = { key: null, cargando: false, cargado: false, agregado: false, error: '' };
 
@@ -33,7 +35,7 @@ export function useWatchlistTitle({ tipo, tmdbId } = {}) {
             cargando: false,
             cargado: false,
             agregado: false,
-            error: error.message,
+            error: getErrorMessage(error, MENSAJE_ERROR_WATCHLIST),
           });
         }
       });
@@ -62,12 +64,13 @@ export function useWatchlistTitle({ tipo, tmdbId } = {}) {
     } catch (error) {
       let estadoPersistido = estadoActual.agregado;
       let estadoConfirmado = false;
-      let mensajeError = `${error.message}. No pudimos confirmar el estado guardado.`;
+      const mensaje = getErrorMessage(error, MENSAJE_ERROR_WATCHLIST);
+      let mensajeError = `${mensaje}. No pudimos confirmar el estado guardado.`;
       try {
         const data = await obtenerEstadoWatchlist({ tipo, tmdbId });
         estadoPersistido = data.agregado;
         estadoConfirmado = true;
-        mensajeError = error.message;
+        mensajeError = mensaje;
       } catch {
         // Se conserva el último estado confirmado si tampoco se puede consultar la API.
       }

@@ -267,26 +267,44 @@ describe('detalle y disponibilidad de TMDB', () => {
   });
 
   it.each([
-    ['sin géneros', {}],
-    ['con géneros sin id válido', { genres: [{ name: 'Drama' }, { id: '18' }, null] }],
-  ])('devuelve una lista vacía de géneros %s', async (_caso, generos) => {
+    ['sin géneros', 2, {}],
+    ['con géneros sin id válido', 3, { genres: [{ name: 'Drama' }, { id: '18' }, null] }],
+  ])('devuelve una lista vacía de géneros %s', async (_caso, tmdbId, generos) => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(respuestaFetch({ id: 1, title: 'Dune', ...generos })),
+      vi.fn().mockResolvedValue(respuestaFetch({ id: tmdbId, title: 'Dune', ...generos })),
     );
 
-    await expect(obtenerDetalle(TIPO_TITULO.PELICULA, 1)).resolves.toMatchObject({
+    await expect(obtenerDetalle(TIPO_TITULO.PELICULA, tmdbId)).resolves.toMatchObject({
       generosTmdb: [],
     });
   });
 
-  it('convierte un 404 del endpoint de detalle en un recurso no encontrado', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+  it('usa la caché para el detalle del mismo título', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuestaFetch({ id: 4, title: 'Arrival' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await obtenerDetalle(TIPO_TITULO.PELICULA, 4);
+    await expect(obtenerDetalle(TIPO_TITULO.PELICULA, 4)).resolves.toMatchObject({
+      nombre: 'Arrival',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('convierte un 404 del endpoint de detalle en un recurso no encontrado sin cachearlo', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    vi.stubGlobal('fetch', fetchMock);
 
     await expect(obtenerDetalle(TIPO_TITULO.SERIE, 999)).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     });
+    await expect(obtenerDetalle(TIPO_TITULO.SERIE, 999)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('agrupa ofertas regionales y usa la caché para el mismo título', async () => {

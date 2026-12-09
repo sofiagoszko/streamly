@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app.js';
+import { RATE_LIMIT_AGREGAR_WATCHLIST } from '../config/watchlist.config.js';
 import { NotFoundError } from '../errors/index.js';
 import * as watchlistService from '../services/watchlist.service.js';
 
@@ -95,6 +96,24 @@ describe('rutas de watchlist', () => {
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.error.code).toBe('VALIDATION');
+    expect(watchlistService.agregarAWatchlist).not.toHaveBeenCalled();
+  });
+
+  it('responde 429 cuando una IP supera el límite de títulos agregados', async () => {
+    const app = createApp();
+    for (let intento = 0; intento < RATE_LIMIT_AGREGAR_WATCHLIST.maxRequests; intento += 1) {
+      await request(app)
+        .put(`/api/watchlist/pelicula/${intento + 100}`)
+        .set('x-usuario-id', 'usuario-7');
+    }
+    watchlistService.agregarAWatchlist.mockClear();
+
+    const respuesta = await request(app)
+      .put('/api/watchlist/pelicula/42')
+      .set('x-usuario-id', 'usuario-7');
+
+    expect(respuesta.status).toBe(429);
+    expect(respuesta.body.error.code).toBe('RATE_LIMITED');
     expect(watchlistService.agregarAWatchlist).not.toHaveBeenCalled();
   });
 });

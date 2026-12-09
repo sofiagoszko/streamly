@@ -3,8 +3,17 @@ import * as authRepository from '../repositories/auth.repository.js';
 import * as intentoLoginRepository from '../repositories/intentoLogin.repository.js';
 import * as authService from './auth.service.js';
 import * as emailService from './email.service.js';
-import { COOLDOWN_RECUPERACION, crearEnlace } from '../config/cuenta.config.js';
-import { ConflictError, InvalidLinkError, UnauthenticatedError } from '../errors/index.js';
+import {
+  COOLDOWN_CAMBIO_MAIL,
+  COOLDOWN_RECUPERACION,
+  crearEnlace,
+} from '../config/cuenta.config.js';
+import {
+  ConflictError,
+  InvalidLinkError,
+  RateLimitError,
+  UnauthenticatedError,
+} from '../errors/index.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 
 const { TIPO_ENLACE } = authRepository;
@@ -14,10 +23,23 @@ const recuperacionesRecientes = createTtlCache({
   maxEntries: COOLDOWN_RECUPERACION.MAX_ENTRADAS,
 });
 
+const cambiosMailRecientes = createTtlCache({
+  ttlMs: COOLDOWN_CAMBIO_MAIL.TTL_MS,
+  maxEntries: COOLDOWN_CAMBIO_MAIL.MAX_ENTRADAS,
+});
+
+function logError(contexto, error) {
+  console.error(contexto, {
+    code: error?.code,
+    message: error?.message,
+    causa: error?.cause?.code,
+  });
+}
+
 export function solicitarRecuperacion({ email }) {
   return recuperacionesRecientes
     .getOrSet(email.toLowerCase(), () => enviarRecuperacion(email))
-    .catch((error) => console.error(error));
+    .catch((error) => logError('No se pudo enviar la recuperación de contraseña', error));
 }
 
 async function enviarRecuperacion(email) {
@@ -51,6 +73,9 @@ export async function solicitarCambioMail(usuario, { email: nuevoEmail, password
   if (nuevoEmail.toLowerCase() === usuario.email.toLowerCase()) {
     throw new ConflictError('Ese ya es tu mail actual.');
   }
+  if (cambiosMailRecientes.get(usuario.id)) {
+    throw new RateLimitError(new Error('Cambio de mail pedido dentro del cooldown'));
+  }
 
   await authService.verificarIdentidad({ email: usuario.email, password });
 
@@ -69,6 +94,7 @@ export async function solicitarCambioMail(usuario, { email: nuevoEmail, password
     nuevoEmail,
     crearEnlace(RUTAS_ENLACE_MAIL.CONFIRMAR_MAIL, token),
   );
+  cambiosMailRecientes.set(usuario.id, true);
 }
 
 export async function confirmarCambioMail({ token }, usuarioActual) {
@@ -78,12 +104,14 @@ export async function confirmarCambioMail({ token }, usuarioActual) {
   if (emailAnterior) {
     await emailService
       .enviarAvisoCambioMail(emailAnterior, user.email)
-      .catch((error) => console.error(error));
+      .catch((error) => logError('No se pudo avisar el cambio al mail anterior', error));
     await authRepository.actualizarUsuario(user.id, { appMetadata: { mail_anterior: null } });
   }
 
   if (sesion && usuarioActual?.id !== user.id) {
-    await authService.cerrarSesion(sesion).catch((error) => console.error(error));
+    await authService
+      .cerrarSesion(sesion)
+      .catch((error) => logError('No se pudo revocar la sesión del enlace', error));
     return { user, sesion: null };
   }
   return { user, sesion };

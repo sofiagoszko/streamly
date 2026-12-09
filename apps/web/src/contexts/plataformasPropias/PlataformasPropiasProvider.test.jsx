@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MENSAJE_ERROR_PLATAFORMAS_PROPIAS } from '../../features/plataformas/plataformas.constants.js';
 import { ApiError, request } from '../../services/api.service.js';
 import { SessionProvider } from '../session/SessionProvider.jsx';
 import { useSession } from '../session/SessionContext.js';
@@ -215,6 +216,19 @@ describe('PlataformasPropiasProvider', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Error al acceder a los datos');
     expect(screen.getByText('seleccionadas: ninguna')).toBeInTheDocument();
+  });
+
+  it('muestra un mensaje genérico si el error no viene de la API', async () => {
+    mockApi({
+      propias: async () => {
+        throw new TypeError('Cannot read properties of undefined');
+      },
+    });
+    renderConProviders();
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent(MENSAJE_ERROR_PLATAFORMAS_PROPIAS);
+    expect(alerta).not.toHaveTextContent('Cannot read properties');
   });
 
   it('al recargar vuelve a pedir la selección y limpia el error', async () => {

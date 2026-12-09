@@ -40,4 +40,32 @@ describe('rateLimit', () => {
     expect(next).toHaveBeenNthCalledWith(1);
     expect(next).toHaveBeenNthCalledWith(2);
   });
+
+  it('cuenta juntas las IPv6 de la misma red /64', () => {
+    const middleware = rateLimit({ maxRequests: 1, windowMs: 60_000 });
+    const res = { setHeader: vi.fn() };
+    const next = vi.fn();
+
+    middleware({ ip: '2001:db8:aa:1::1', socket: {} }, res, next);
+    middleware({ ip: '2001:0db8:00aa:0001:ffff:1:2:3', socket: {} }, res, next);
+    middleware({ ip: '2001:db8:aa:2::1', socket: {} }, res, next);
+
+    expect(next).toHaveBeenNthCalledWith(1);
+    expect(next).toHaveBeenNthCalledWith(2, expect.objectContaining({ status: 429 }));
+    expect(next).toHaveBeenNthCalledWith(3);
+  });
+
+  it('cuenta por separado las IPv4 que llegan mapeadas en IPv6', () => {
+    const middleware = rateLimit({ maxRequests: 1, windowMs: 60_000 });
+    const res = { setHeader: vi.fn() };
+    const next = vi.fn();
+
+    middleware({ ip: '::ffff:192.0.2.1', socket: {} }, res, next);
+    middleware({ ip: '::ffff:192.0.2.2', socket: {} }, res, next);
+    middleware({ ip: '192.0.2.1', socket: {} }, res, next);
+
+    expect(next).toHaveBeenNthCalledWith(1);
+    expect(next).toHaveBeenNthCalledWith(2);
+    expect(next).toHaveBeenNthCalledWith(3, expect.objectContaining({ status: 429 }));
+  });
 });

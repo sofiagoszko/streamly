@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { request } from '../../services/api.service.js';
+import {
+  MENSAJE_ERROR_PLATAFORMAS_PROPIAS,
+  RUTA_API_PLATAFORMAS_PROPIAS,
+} from '../../features/plataformas/plataformas.constants.js';
+import { getErrorMessage, request } from '../../services/api.service.js';
 import { useSession } from '../session/SessionContext.js';
 import { PlataformasPropiasContext } from './PlataformasPropiasContext.js';
 
@@ -34,7 +38,7 @@ export function PlataformasPropiasProvider({ children }) {
       return undefined;
     }
     let cancelled = false;
-    request('/plataformas/propias')
+    request(RUTA_API_PLATAFORMAS_PROPIAS)
       .then((ids) => {
         if (!cancelled) {
           setSeleccionadas(new Set(ids));
@@ -44,7 +48,7 @@ export function PlataformasPropiasProvider({ children }) {
       .catch((cause) => {
         if (!cancelled) {
           setSeleccionadas(SIN_SELECCION);
-          setError(cause.message);
+          setError(getErrorMessage(cause, MENSAJE_ERROR_PLATAFORMAS_PROPIAS));
         }
       })
       .finally(() => {
@@ -73,7 +77,9 @@ export function PlataformasPropiasProvider({ children }) {
     setGuardando(new Set(pendientes));
     setSeleccionadas((actuales) => conCambio(actuales, plataformaId, activa));
     try {
-      await request(`/plataformas/propias/${plataformaId}`, { method: activa ? 'PUT' : 'DELETE' });
+      await request(`${RUTA_API_PLATAFORMAS_PROPIAS}/${plataformaId}`, {
+        method: activa ? 'PUT' : 'DELETE',
+      });
     } catch (cause) {
       if (sigueLaMismaSesion()) {
         setSeleccionadas((actuales) => conCambio(actuales, plataformaId, !activa));
