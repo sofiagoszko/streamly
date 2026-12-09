@@ -5,11 +5,9 @@ import { API_ERROR_CODES } from '../../services/api.service.js';
 import { ButtonLink } from '../../components/ui/ButtonLink.jsx';
 import { AlertIcon, CheckIcon, SpinnerIcon } from '../../components/ui/icons.jsx';
 import { RUTAS, SECCIONES_CUENTA, rutaSeccionCuenta } from '../../app/rutas.js';
-import { AuthLayout } from '../auth/AuthLayout.jsx';
-import { MensajeAside } from '../auth/MensajeAside.jsx';
-import { MensajeAuth } from '../auth/MensajeAuth.jsx';
+import { EnlaceVencido } from '../auth/EnlaceVencido.jsx';
+import { TarjetaAuth } from '../auth/TarjetaAuth.jsx';
 import { confirmarCambioMail } from './cuenta.api.js';
-import { ASIDE_CONFIRMAR_MAIL } from './cuenta.constants.js';
 
 const ESTADOS = Object.freeze({
   CONFIRMANDO: 'confirmando',
@@ -49,58 +47,47 @@ export function PaginaConfirmarMail() {
     <ButtonLink to={rutaSeccionCuenta(SECCIONES_CUENTA.MAIL)}>Ir a mi cuenta</ButtonLink>
   );
 
-  function contenido() {
-    switch (estado) {
-      case ESTADOS.CONFIRMADO:
-        return (
-          <MensajeAuth
-            icono={CheckIcon}
-            titulo="Tu mail se actualizó"
-            acciones={
-              user ? (
-                <ButtonLink to={RUTAS.PERFIL}>Ir a mi perfil</ButtonLink>
-              ) : (
-                <ButtonLink to={RUTAS.INICIAR_SESION}>Iniciar sesión</ButtonLink>
-              )
-            }
-          >
-            <p>
+  switch (estado) {
+    case ESTADOS.CONFIRMADO:
+      return (
+        <TarjetaAuth
+          role="status"
+          icono={CheckIcon}
+          titulo="Tu mail se actualizó"
+          descripcion={
+            <>
               Desde ahora iniciás sesión con <strong className="text-foreground">{email}</strong>.
               Le avisamos del cambio a tu mail anterior.
-            </p>
-          </MensajeAuth>
-        );
-      case ESTADOS.ENLACE_INVALIDO:
-        return (
-          <MensajeAuth
-            icono={AlertIcon}
-            tono="danger"
-            titulo="El enlace venció o ya se usó"
-            acciones={irACuenta}
-          >
-            <p>Tu mail no cambió. Pedí el cambio de nuevo desde tu cuenta.</p>
-          </MensajeAuth>
-        );
-      case ESTADOS.ERROR:
-        return (
-          <MensajeAuth
-            icono={AlertIcon}
-            tono="danger"
-            titulo="No pudimos confirmar tu mail"
-            acciones={irACuenta}
-          >
-            <p>{mensajeError}</p>
-          </MensajeAuth>
-        );
-      default:
-        return (
-          <p role="status" className="flex items-center gap-3 text-muted">
-            <SpinnerIcon />
-            Confirmando tu nuevo mail…
-          </p>
-        );
-    }
+            </>
+          }
+        >
+          {user ? (
+            <ButtonLink to={RUTAS.PERFIL}>Ir a mi perfil</ButtonLink>
+          ) : (
+            <ButtonLink to={RUTAS.INICIAR_SESION}>Iniciar sesión</ButtonLink>
+          )}
+        </TarjetaAuth>
+      );
+    case ESTADOS.ENLACE_INVALIDO:
+      return (
+        <EnlaceVencido
+          descripcion="Tu mail no cambió: pedí el cambio de nuevo desde tu cuenta."
+          accion={irACuenta}
+          pie={null}
+        />
+      );
+    case ESTADOS.ERROR:
+      return (
+        <TarjetaAuth
+          role="status"
+          icono={AlertIcon}
+          titulo="No pudimos confirmar tu mail"
+          descripcion={mensajeError}
+        >
+          {irACuenta}
+        </TarjetaAuth>
+      );
+    default:
+      return <TarjetaAuth role="status" icono={SpinnerIcon} titulo="Confirmando tu nuevo mail…" />;
   }
-
-  return <AuthLayout aside={<MensajeAside {...ASIDE_CONFIRMAR_MAIL} />}>{contenido()}</AuthLayout>;
 }

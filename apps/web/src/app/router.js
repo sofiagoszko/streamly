@@ -4,6 +4,8 @@ import { NotFoundPage } from './NotFoundPage.jsx';
 import { PaginaBusqueda } from '../features/busqueda/PaginaBusqueda.jsx';
 import { PaginaAnimo } from '../features/animo/PaginaAnimo.jsx';
 import { PaginaDetalleTitulo } from '../features/detalle/PaginaDetalleTitulo.jsx';
+import { AuthLayout } from '../features/auth/AuthLayout.jsx';
+import { RedireccionInicio } from '../features/auth/RedireccionInicio.jsx';
 import { SoloSinSesion } from '../features/auth/SoloSinSesion.jsx';
 import { PaginaInicioSesion } from '../features/auth/PaginaInicioSesion.jsx';
 import { PaginaRegistro } from '../features/auth/PaginaRegistro.jsx';
@@ -26,11 +28,11 @@ import {
 import { RUTAS } from './rutas.js';
 
 export const routes = [
+  { path: RUTAS.INICIO, Component: RedireccionInicio },
   {
-    path: RUTAS.BUSQUEDA,
     Component: MainLayout,
     children: [
-      { index: true, Component: PaginaBusqueda },
+      { path: RUTAS.BUSQUEDA, Component: PaginaBusqueda },
       { path: RUTAS.ANIMO, Component: PaginaAnimo },
       { path: RUTAS.DETALLE_TITULO, Component: PaginaDetalleTitulo },
       { path: RUTAS.WATCHLIST, Component: PaginaWatchlist },
@@ -69,15 +71,20 @@ export const routes = [
   },
   {
     // Pantallas de ingreso: pantalla completa, sin el header del sitio
-    Component: SoloSinSesion,
+    Component: AuthLayout,
     children: [
-      { path: RUTAS.INICIAR_SESION, Component: PaginaInicioSesion },
-      { path: RUTAS.REGISTRO, Component: PaginaRegistro },
-      { path: RUTAS.RECUPERAR_PASSWORD, Component: PaginaRecuperarPassword },
+      {
+        Component: SoloSinSesion,
+        children: [
+          { path: RUTAS.INICIAR_SESION, Component: PaginaInicioSesion },
+          { path: RUTAS.REGISTRO, Component: PaginaRegistro },
+          { path: RUTAS.RECUPERAR_PASSWORD, Component: PaginaRecuperarPassword },
+        ],
+      },
+      { path: RUTAS.RESTABLECER_PASSWORD, Component: PaginaRestablecerPassword },
+      { path: RUTAS.CONFIRMAR_MAIL, Component: PaginaConfirmarMail },
     ],
   },
-  { path: RUTAS.RESTABLECER_PASSWORD, Component: PaginaRestablecerPassword },
-  { path: RUTAS.CONFIRMAR_MAIL, Component: PaginaConfirmarMail },
 ];
 
 export const router = createBrowserRouter(routes);

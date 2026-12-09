@@ -1,24 +1,16 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { signUpFormSchema } from '@buscador/shared/schemas';
 import { useSession } from '../../contexts/session/SessionContext.js';
 import { useZodForm } from '../../hooks/useZodForm.js';
+import { ArrowLink } from '../../components/ui/ArrowLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
-import { CheckIcon } from '../../components/ui/icons.jsx';
-import { PageHeader } from '../../components/ui/PageHeader.jsx';
-import { AuthLayout } from './AuthLayout.jsx';
-import { MensajeAside } from './MensajeAside.jsx';
 import { FormError } from '../../components/ui/FormError.jsx';
-import { CamposPasswordNueva } from './CamposPasswordNueva.jsx';
-import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { RUTAS } from '../../app/rutas.js';
-
-const BENEFICIOS = [
-  'Búsqueda ilimitada y disponibilidad por región',
-  'Filtro por tus plataformas propias',
-  'Redireccionamiento directo a la plataforma',
-];
+import { CamposPasswordNueva } from './CamposPasswordNueva.jsx';
+import { ListaBeneficios } from './ListaBeneficios.jsx';
+import { TarjetaAuth } from './TarjetaAuth.jsx';
 
 /** E4HU2: registro con mail y contraseña. Al terminar deja la sesión iniciada. */
 export function PaginaRegistro() {
@@ -51,46 +43,36 @@ export function PaginaRegistro() {
   }
 
   return (
-    <AuthLayout
-      aside={
-        <MensajeAside titulo="Gratis, para empezar hoy">
-          <ul className="mt-8 space-y-4 text-lg">
-            {BENEFICIOS.map((beneficio) => (
-              <li key={beneficio} className="flex items-start gap-3">
-                <CheckIcon className="mt-1 size-5 shrink-0 text-panel-accent" />
-                {beneficio}
-              </li>
-            ))}
-          </ul>
-        </MensajeAside>
-      }
-    >
-      <PageHeader titulo="Creá tu cuenta" descripcion="Tarda menos de un minuto." />
+    <>
+      <TarjetaAuth
+        titulo="Creá tu cuenta"
+        descripcion="Gratis y en menos de un minuto."
+        pie={
+          <>
+            <span>¿Ya tenés cuenta?</span>
+            <ArrowLink to={RUTAS.INICIAR_SESION}>Iniciá sesión</ArrowLink>
+          </>
+        }
+      >
+        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+          <TextField
+            label="Mail"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="vos@mail.com"
+            {...field('email')}
+          />
+          <CamposPasswordNueva field={field} values={values} />
 
-      <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
-        <TextField
-          label="Mail"
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          placeholder="vos@mail.com"
-          {...field('email')}
-        />
-        <CamposPasswordNueva field={field} values={values} />
+          <FormError>{formError}</FormError>
 
-        <FormError>{formError}</FormError>
-
-        <Button type="submit" variant="accent" loading={submitting} loadingText="Creando cuenta…">
-          Crear cuenta
-        </Button>
-      </form>
-
-      <p className="mt-8 text-center text-muted">
-        ¿Ya tenés cuenta?{' '}
-        <Link to={RUTAS.INICIAR_SESION} className={`${LINK_CLASS_NAME} rounded-sm hover:underline`}>
-          Iniciá sesión
-        </Link>
-      </p>
-    </AuthLayout>
+          <Button type="submit" loading={submitting} loadingText="Creando cuenta…">
+            Crear cuenta
+          </Button>
+        </form>
+      </TarjetaAuth>
+      <ListaBeneficios />
+    </>
   );
 }

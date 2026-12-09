@@ -1,33 +1,25 @@
-import { Link } from 'react-router';
 import { MINUTOS_VENCIMIENTO_ENLACE } from '@buscador/shared/constants';
-import { ButtonLink } from '../../components/ui/ButtonLink.jsx';
-import { AlertIcon } from '../../components/ui/icons.jsx';
-import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
+import { ArrowLink } from '../../components/ui/ArrowLink.jsx';
+import { ClockIcon } from '../../components/ui/icons.jsx';
 import { RUTAS } from '../../app/rutas.js';
-import { MensajeAuth } from './MensajeAuth.jsx';
+import { TarjetaAuth } from './TarjetaAuth.jsx';
 
-export function EnlaceVencido() {
+const VOLVER_A_INICIAR_SESION = (
+  <ArrowLink to={RUTAS.INICIAR_SESION} direction="back">
+    Volver a iniciar sesión
+  </ArrowLink>
+);
+
+export function EnlaceVencido({ descripcion, accion, pie = VOLVER_A_INICIAR_SESION }) {
   return (
-    <MensajeAuth
-      icono={AlertIcon}
-      tono="danger"
-      titulo="El enlace venció o ya se usó"
-      acciones={
-        <>
-          <ButtonLink to={RUTAS.RECUPERAR_PASSWORD}>Pedir otro enlace</ButtonLink>
-          <Link
-            to={RUTAS.INICIAR_SESION}
-            className={`${LINK_CLASS_NAME} inline-block rounded-sm text-sm hover:underline`}
-          >
-            Volver a iniciar sesión
-          </Link>
-        </>
-      }
+    <TarjetaAuth
+      role="status"
+      icono={ClockIcon}
+      titulo="Este enlace venció"
+      descripcion={`Los enlaces duran ${MINUTOS_VENCIMIENTO_ENLACE} minutos y solo se pueden usar una vez. ${descripcion}`}
+      pie={pie}
     >
-      <p>
-        Por seguridad, los enlaces para restablecer la contraseña duran {MINUTOS_VENCIMIENTO_ENLACE}{' '}
-        minutos y sirven una sola vez. Tu contraseña no cambió: pedí otro enlace para continuar.
-      </p>
-    </MensajeAuth>
+      {accion}
+    </TarjetaAuth>
   );
 }

@@ -19,6 +19,9 @@ function mockApi({ recuperar = async () => undefined, restablecer = async () => 
     if (path === '/region') {
       return { region: 'AR' };
     }
+    if (path === '/titulos/destacados') {
+      return [];
+    }
     if (path === '/auth/password-recovery') {
       return recuperar(options);
     }
@@ -42,7 +45,7 @@ describe('Recuperar contraseña', () => {
     await user.click(await screen.findByRole('link', { name: '¿Olvidaste tu contraseña?' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Recuperar contraseña' }),
+      await screen.findByRole('heading', { name: 'Recuperá tu contraseña' }),
     ).toBeInTheDocument();
   });
 
@@ -58,7 +61,22 @@ describe('Recuperar contraseña', () => {
       body: { email: 'ana@mail.com' },
     });
     expect(await screen.findByRole('heading', { name: 'Revisá tu mail' })).toBeInTheDocument();
-    expect(screen.getByText(/Si el mail ingresado corresponde a una cuenta/)).toBeInTheDocument();
+    expect(screen.getByText(/Si hay una cuenta con ese mail/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/iniciar-sesion',
+    );
+  });
+
+  it('permite volver a pedir el enlace si no llegó', async () => {
+    const user = userEvent.setup();
+    renderRoute('/recuperar-contrasena');
+
+    await user.type(await screen.findByLabelText('Mail'), 'ana@mail.com');
+    await user.click(screen.getByRole('button', { name: 'Enviar enlace' }));
+    await user.click(await screen.findByRole('button', { name: 'Reenviar enlace' }));
+
+    expect(screen.getByRole('button', { name: 'Enviar enlace' })).toBeInTheDocument();
   });
 
   it('no envía un mail inválido', async () => {
@@ -92,7 +110,7 @@ describe('Recuperar contraseña', () => {
 describe('Contraseña nueva', { timeout: 10_000 }, () => {
   async function guardarPassword(user, password = 'Nueva#2026') {
     await user.type(await screen.findByLabelText('Contraseña nueva'), password);
-    await user.type(screen.getByLabelText('Repetí la contraseña nueva'), password);
+    await user.type(screen.getByLabelText('Repetí la contraseña'), password);
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
   }
 
@@ -126,21 +144,21 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
 
     await guardarPassword(user);
 
-    expect(
-      await screen.findByRole('heading', { name: 'El enlace venció o ya se usó' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pedir otro enlace' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'Este enlace venció' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pedir un enlace nuevo' })).toHaveAttribute(
       'href',
       '/recuperar-contrasena',
+    );
+    expect(screen.getByRole('link', { name: 'Volver a iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/iniciar-sesion',
     );
   });
 
   it('sin token muestra que el enlace no sirve', async () => {
     renderRoute('/restablecer-contrasena');
 
-    expect(
-      await screen.findByRole('heading', { name: 'El enlace venció o ya se usó' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Este enlace venció' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
   });
 
@@ -149,7 +167,7 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     renderRoute(`/restablecer-contrasena#token=${TOKEN}`);
 
     await user.type(await screen.findByLabelText('Contraseña nueva'), 'Nueva#2026');
-    await user.type(screen.getByLabelText('Repetí la contraseña nueva'), 'Otra#2026');
+    await user.type(screen.getByLabelText('Repetí la contraseña'), 'Otra#2026');
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
 
     expect(await screen.findByText('Las contraseñas no coinciden')).toBeInTheDocument();

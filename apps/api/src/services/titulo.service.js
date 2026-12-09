@@ -1,4 +1,8 @@
-import { CODIGOS_REGION_SOPORTADOS } from '@buscador/shared/constants';
+import {
+  CANTIDAD_POSTERS_DESTACADOS,
+  CODIGOS_REGION_SOPORTADOS,
+  TIPOS_TITULO,
+} from '@buscador/shared/constants';
 import { env } from '../config/env.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
@@ -7,7 +11,7 @@ import {
   comparacionDisponibilidadSchema,
   disponibilidadSchema,
 } from '../models/disponibilidad.model.js';
-import { tituloSchema } from '../models/titulo.model.js';
+import { posterDestacadoSchema, tendenciasSchema, tituloSchema } from '../models/titulo.model.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 import * as deepLinkService from './deepLink.service.js';
 import * as plataformaService from './plataforma.service.js';
@@ -15,6 +19,31 @@ import * as plataformaService from './plataforma.service.js';
 export async function obtenerDetalleTitulo({ tipo, tmdbId }) {
   const respuesta = await tmdbIntegration.obtenerDetalle(tipo, tmdbId);
   return validateExternalResponse(tituloSchema, respuesta);
+}
+
+function intercalar(listas) {
+  const largoMaximo = Math.max(0, ...listas.map((lista) => lista.length));
+  return Array.from({ length: largoMaximo }, (_, indice) => listas.map((lista) => lista[indice]))
+    .flat()
+    .filter(Boolean);
+}
+
+export async function listarPostersDestacados() {
+  const tendenciasPorTipo = await Promise.all(
+    TIPOS_TITULO.map(async (tipo) =>
+      validateExternalResponse(tendenciasSchema, await tmdbIntegration.listarTendencias({ tipo })),
+    ),
+  );
+
+  const posterPaths = new Set(
+    intercalar(tendenciasPorTipo)
+      .filter((tendencia) => posterDestacadoSchema.safeParse(tendencia).success)
+      .map(({ posterPath }) => posterPath),
+  );
+
+  return [...posterPaths]
+    .slice(0, CANTIDAD_POSTERS_DESTACADOS)
+    .map((posterPath) => ({ posterPath }));
 }
 
 function obtenerDatosDisponibilidad({ tipo, tmdbId }) {

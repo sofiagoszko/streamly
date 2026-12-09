@@ -1,33 +1,30 @@
+import { Outlet } from 'react-router';
+import { ArrowLink } from '../../components/ui/ArrowLink.jsx';
+import { Attribution } from '../../components/ui/Attribution.jsx';
 import { LogoInicio } from '../../components/ui/LogoInicio.jsx';
-import { ThemeToggle } from '../../components/ui/ThemeToggle.jsx';
+import { FOCUS_RING_CLASS_NAME } from '../../components/ui/focusRing.js';
+import { RUTAS } from '../../app/rutas.js';
+import { FondoPosters } from './FondoPosters.jsx';
 
-/**
- * Pantallas de ingreso: en escritorio, panel oscuro con el mensaje a la izquierda
- * y el formulario a la derecha. En celular solo el logo y el formulario.
- *
- * @param {{ aside: import('react').ReactNode, children: import('react').ReactNode }} props
- */
-export function AuthLayout({ aside, children }) {
+export function AuthLayout() {
   return (
-    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="hidden flex-col justify-between bg-panel p-12 text-panel-foreground lg:flex xl:p-16">
-        <LogoInicio className="self-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-panel-accent" />
-        <div className="max-w-md">{aside}</div>
-        <p className="font-mono text-xs tracking-wide text-panel-muted">
-          Datos de TMDB y JustWatch
-        </p>
-      </aside>
+    <div className="dark relative isolate flex min-h-dvh flex-col overflow-hidden bg-background text-foreground scheme-dark">
+      <FondoPosters />
 
-      <div className="flex min-h-dvh flex-col px-4 py-4 sm:px-8">
-        <div className="flex items-center justify-between lg:justify-end">
-          <LogoInicio className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary lg:hidden" />
-          <ThemeToggle />
+      <header className="flex items-center justify-between gap-4 px-4 py-5 sm:px-8 lg:px-12">
+        <LogoInicio className={FOCUS_RING_CLASS_NAME} />
+        <ArrowLink to={RUTAS.BUSQUEDA}>Explorar sin cuenta</ArrowLink>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-6 sm:py-10">
+        <div className="w-full max-w-md">
+          <Outlet />
         </div>
+      </main>
 
-        <main className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-sm">{children}</div>
-        </main>
-      </div>
+      <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-center">
+        <Attribution />
+      </footer>
     </div>
   );
 }

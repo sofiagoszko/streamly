@@ -19,6 +19,9 @@ function mockApi({ confirmar = async () => ({ email: NUEVO_EMAIL }) } = {}) {
     if (path === '/region') {
       return { region: 'AR' };
     }
+    if (path === '/titulos/destacados') {
+      return [];
+    }
     if (path === '/auth/email-change/confirm') {
       return confirmar(options);
     }
@@ -56,9 +59,11 @@ describe('Confirmar el mail nuevo', () => {
     });
     renderRoute(`/confirmar-mail#token=${TOKEN}`);
 
-    expect(
-      await screen.findByRole('heading', { name: 'El enlace venció o ya se usó' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Este enlace venció' })).toBeInTheDocument();
     expect(screen.getByText(/Tu mail no cambió/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a mi cuenta' })).toHaveAttribute(
+      'href',
+      '/perfil/cuenta#mail',
+    );
   });
 });

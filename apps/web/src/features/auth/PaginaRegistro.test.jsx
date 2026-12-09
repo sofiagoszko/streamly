@@ -19,6 +19,9 @@ function mockApi({ signUp } = {}) {
     if (path === '/region') {
       return { region: 'AR' };
     }
+    if (path === '/titulos/destacados') {
+      return [];
+    }
     if (path === '/auth/sign-up') {
       return signUp();
     }

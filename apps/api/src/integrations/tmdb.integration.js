@@ -59,6 +59,10 @@ const creditosCombinadosCache = createTtlCache({
   ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
   maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES_ROLES_PERSONA,
 });
+const tendenciasCache = createTtlCache({
+  ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
+  maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES_TENDENCIAS,
+});
 
 function esNoEncontrado(error) {
   return error instanceof ExternalServiceError && error.cause?.status === 404;
@@ -195,6 +199,16 @@ export function descubrirTitulos({
   return busquedasCache.getOrSet(`discover:${clave}`, async () =>
     normalizarRespuestaBusqueda(await tmdbRequest(`/discover/${ruta}`, parametros), tipo),
   );
+}
+
+export function listarTendencias({ tipo }) {
+  const ruta = RUTA_TMDB_POR_TIPO[tipo];
+  return tendenciasCache.getOrSet(tipo, async () => {
+    const respuesta = await tmdbRequest(`/trending/${ruta}/week`, { language: TMDB_LANGUAGE });
+    return mapearColeccion(respuesta?.results, (item) => ({
+      posterPath: obtenerTexto(item?.poster_path),
+    }));
+  });
 }
 
 export function obtenerCreditosPersona({ personaId, tipo }) {

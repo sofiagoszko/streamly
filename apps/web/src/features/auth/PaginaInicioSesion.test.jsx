@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError, request } from '../../services/api.service.js';
 import { renderRoute } from '../../test/renderRoute.jsx';
@@ -11,13 +11,16 @@ vi.mock('../../services/api.service.js', async (importOriginal) => ({
 
 const USUARIO = { id: 'u1', email: 'ana@mail.com' };
 
-function mockApi({ session = null, signIn } = {}) {
+function mockApi({ session = null, signIn, destacados = async () => [] } = {}) {
   request.mockImplementation(async (path) => {
     if (path === '/auth/session') {
       return session;
     }
     if (path === '/region') {
       return { region: 'AR' };
+    }
+    if (path === '/titulos/destacados') {
+      return destacados();
     }
     if (path === '/auth/sign-in') {
       return signIn();
@@ -94,6 +97,42 @@ describe('Inicio de sesión (E4HU2)', () => {
     await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
 
     expect(campo).toHaveAttribute('type', 'text');
+  });
+
+  it('ofrece crear una cuenta o explorar sin cuenta, con la atribución completa', async () => {
+    renderRoute('/iniciar-sesion');
+
+    expect(await screen.findByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
+      'href',
+      '/registro',
+    );
+    expect(screen.getByRole('link', { name: 'Explorar sin cuenta' })).toHaveAttribute(
+      'href',
+      '/buscar',
+    );
+    expect(screen.getByText(/no está avalado ni certificado por TMDB/)).toBeInTheDocument();
+  });
+
+  it('muestra de fondo los pósters destacados', async () => {
+    mockApi({ destacados: async () => [{ posterPath: '/dune.jpg' }] });
+    renderRoute('/iniciar-sesion');
+
+    await waitFor(() =>
+      expect(document.querySelector('img[src$="/dune.jpg"]')).toBeInTheDocument(),
+    );
+  });
+
+  it('si los pósters no cargan, igual muestra el formulario', async () => {
+    mockApi({
+      destacados: async () => {
+        throw new ApiError({ status: 502, code: 'EXTERNAL_SERVICE', message: 'Falló TMDB' });
+      },
+    });
+    renderRoute('/iniciar-sesion');
+
+    expect(await screen.findByRole('button', { name: 'Ingresar' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(document.querySelector('img[src*="image.tmdb.org"]')).not.toBeInTheDocument();
   });
 
   it('si ya hay sesión iniciada, lleva al inicio', async () => {

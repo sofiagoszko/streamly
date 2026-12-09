@@ -145,7 +145,7 @@ describe('Perfil', () => {
     await user.click(await switchDe('Netflix'));
     expect(request).toHaveBeenCalledWith('/plataformas/propias/1', { method: 'PUT' });
 
-    await act(() => router.navigate('/'));
+    await act(() => router.navigate('/buscar'));
 
     expect(await switchDe('Solo mis plataformas')).toBeEnabled();
     expect(screen.queryByRole('link', { name: 'Elegí tus plataformas' })).not.toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('Perfil', () => {
 describe('Menú de la cuenta del header', () => {
   it('ofrece Perfil y Cerrar sesión, y Cerrar sesión ya no está suelto en el header', async () => {
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/buscar');
 
     const avatar = await screen.findByRole('button', { name: MENU_CUENTA });
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('Menú de la cuenta del header', () => {
 
   it('lleva al perfil y marca el link Perfil como página actual', async () => {
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/buscar');
 
     await user.click(await screen.findByRole('button', { name: MENU_CUENTA }));
     await user.click(screen.getByRole('menuitem', { name: 'Perfil' }));

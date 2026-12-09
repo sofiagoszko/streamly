@@ -3,20 +3,15 @@ import { MINUTOS_VENCIMIENTO_ENLACE } from '@buscador/shared/constants';
 import { passwordRecoverySchema } from '@buscador/shared/schemas';
 import { useZodForm } from '../../hooks/useZodForm.js';
 import { useFormSubmit } from '../../hooks/useFormSubmit.js';
-import { BackLink } from '../../components/ui/BackLink.jsx';
+import { ArrowLink } from '../../components/ui/ArrowLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { ButtonLink } from '../../components/ui/ButtonLink.jsx';
-import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
 import { FormError } from '../../components/ui/FormError.jsx';
-import { MailCheckIcon } from '../../components/ui/icons.jsx';
-import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
+import { MailIcon } from '../../components/ui/icons.jsx';
 import { RUTAS } from '../../app/rutas.js';
-import { AuthLayout } from './AuthLayout.jsx';
-import { MensajeAside } from './MensajeAside.jsx';
-import { MensajeAuth } from './MensajeAuth.jsx';
+import { TarjetaAuth } from './TarjetaAuth.jsx';
 import { solicitarRecuperacion } from './auth.api.js';
-import { ASIDE_RECUPERAR } from './auth.constants.js';
 
 export function PaginaRecuperarPassword() {
   const { field, validate } = useZodForm(passwordRecoverySchema, { email: '' });
@@ -33,61 +28,53 @@ export function PaginaRecuperarPassword() {
     setEnviado(ok);
   }
 
+  if (enviado) {
+    return (
+      <TarjetaAuth
+        role="status"
+        icono={MailIcon}
+        titulo="Revisá tu mail"
+        descripcion={`Si hay una cuenta con ese mail, te enviamos un enlace para elegir una contraseña nueva. El enlace vence a los ${MINUTOS_VENCIMIENTO_ENLACE} minutos.`}
+        pie={
+          <>
+            <span>¿No te llegó?</span>
+            <ArrowLink as="button" onClick={() => setEnviado(false)}>
+              Reenviar enlace
+            </ArrowLink>
+          </>
+        }
+      >
+        <ButtonLink to={RUTAS.INICIAR_SESION}>Volver a iniciar sesión</ButtonLink>
+      </TarjetaAuth>
+    );
+  }
+
   return (
-    <AuthLayout aside={<MensajeAside {...ASIDE_RECUPERAR} />}>
-      {enviado ? (
-        <MensajeAuth
-          icono={MailCheckIcon}
-          titulo="Revisá tu mail"
-          acciones={
-            <>
-              <ButtonLink to={RUTAS.INICIAR_SESION}>Volver a iniciar sesión</ButtonLink>
-              <p className="text-sm text-muted">
-                ¿No te llegó? Revisá la carpeta de spam o{' '}
-                <button
-                  type="button"
-                  onClick={() => setEnviado(false)}
-                  className={`${LINK_CLASS_NAME} cursor-pointer rounded-sm underline`}
-                >
-                  pedí otro enlace
-                </button>
-                .
-              </p>
-            </>
-          }
-        >
-          <p>
-            Si el mail ingresado corresponde a una cuenta, te enviamos un enlace para restablecer tu
-            contraseña. El enlace vence a los {MINUTOS_VENCIMIENTO_ENLACE} minutos.
-          </p>
-        </MensajeAuth>
-      ) : (
-        <>
-          <BackLink to={RUTAS.INICIAR_SESION}>Volver a iniciar sesión</BackLink>
-          <PageHeader
-            titulo="Recuperar contraseña"
-            descripcion="Ingresá tu mail y te enviamos un enlace para elegir una contraseña nueva."
-            className="mt-6"
-          />
+    <TarjetaAuth
+      titulo="Recuperá tu contraseña"
+      descripcion="Ingresá tu mail y te enviamos un enlace para elegir una contraseña nueva."
+      pie={
+        <ArrowLink to={RUTAS.INICIAR_SESION} direction="back">
+          Volver a iniciar sesión
+        </ArrowLink>
+      }
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        <TextField
+          label="Mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          placeholder="vos@mail.com"
+          {...field('email')}
+        />
 
-          <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
-            <TextField
-              label="Mail"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="vos@mail.com"
-              {...field('email')}
-            />
+        <FormError>{error?.message}</FormError>
 
-            <FormError>{error?.message}</FormError>
-
-            <Button type="submit" loading={submitting} loadingText="Enviando…">
-              Enviar enlace
-            </Button>
-          </form>
-        </>
-      )}
-    </AuthLayout>
+        <Button type="submit" loading={submitting} loadingText="Enviando…">
+          Enviar enlace
+        </Button>
+      </form>
+    </TarjetaAuth>
   );
 }

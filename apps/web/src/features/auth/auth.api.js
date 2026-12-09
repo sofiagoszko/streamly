@@ -11,3 +11,7 @@ export function restablecerPassword({ token, password }) {
     body: { token, password },
   });
 }
+
+export function listarPostersDestacados({ signal } = {}) {
+  return request(RUTAS_API_AUTH.POSTERS_DESTACADOS, { signal });
+}

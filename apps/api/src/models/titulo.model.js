@@ -52,3 +52,9 @@ export const tituloSchema = z.object({
   puntuacion: z.number().min(0).max(10).nullable(),
   generosTmdb: z.array(z.number().int().positive()).nullable().default(null),
 });
+
+export const tendenciasSchema = z.array(z.object({ posterPath: z.string().nullable() }));
+
+export const posterDestacadoSchema = z.object({
+  posterPath: z.string().regex(/^\/[\w-]+\.(jpg|png)$/),
+});

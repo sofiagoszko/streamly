@@ -225,7 +225,7 @@ describe('Mis plataformas', () => {
     const router = renderRoute('/mis-plataformas');
 
     await user.click(await switchDe('Disney Plus'));
-    await act(() => router.navigate('/'));
+    await act(() => router.navigate('/buscar'));
     await act(() => router.navigate('/mis-plataformas'));
 
     expect(await switchDe('Netflix')).toHaveAttribute('aria-checked', 'true');
@@ -247,7 +247,7 @@ describe('Mis plataformas', () => {
     await screen.findByRole('alert');
 
     fallar = false;
-    await act(() => router.navigate('/'));
+    await act(() => router.navigate('/buscar'));
     await act(() => router.navigate('/mis-plataformas'));
 
     expect(await switchDe('Netflix')).toHaveAttribute('aria-checked', 'true');
@@ -325,7 +325,7 @@ describe('Mis plataformas', () => {
 
 describe('Link "Mis plataformas" del header', () => {
   it('aparece con sesión iniciada', async () => {
-    renderRoute('/');
+    renderRoute('/buscar');
 
     expect(await screen.findByRole('link', { name: 'Mis plataformas' })).toHaveAttribute(
       'href',
@@ -344,7 +344,7 @@ describe('Link "Mis plataformas" del header', () => {
 
   it('no aparece sin sesión', async () => {
     mockApi({ session: null });
-    renderRoute('/');
+    renderRoute('/buscar');
 
     expect(await screen.findByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mis plataformas' })).not.toBeInTheDocument();
@@ -359,7 +359,7 @@ describe('Link "Mis plataformas" del header', () => {
 describe('Menú hamburguesa', () => {
   it('se abre con los links a Mis plataformas y Perfil, sin cerrar sesión', async () => {
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/buscar');
 
     const boton = await screen.findByRole('button', { name: 'Abrir menú' });
     expect(boton).toHaveAttribute('aria-expanded', 'false');
@@ -378,7 +378,7 @@ describe('Menú hamburguesa', () => {
 
   it('se cierra al ir a una sección', async () => {
     const user = userEvent.setup();
-    renderRoute('/');
+    renderRoute('/buscar');
 
     await user.click(await screen.findByRole('button', { name: 'Abrir menú' }));
     const menu = screen.getByRole('navigation', { name: 'Menú' });

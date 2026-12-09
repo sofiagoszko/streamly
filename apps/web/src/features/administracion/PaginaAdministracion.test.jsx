@@ -46,7 +46,7 @@ beforeEach(() => {
 describe('Acceso al panel de administración', () => {
   it('el admin ve «Administración» en la nav y en el menú de celular, y el chip ADMIN', async () => {
     mockApi({ user: ADMIN });
-    renderRoute('/');
+    renderRoute('/buscar');
     await esperarSesion(ADMIN);
 
     expect(within(navPrincipal()).getByRole('link', { name: 'Administración' })).toHaveAttribute(
@@ -62,7 +62,7 @@ describe('Acceso al panel de administración', () => {
 
   it('un usuario común no ve «Administración» ni en la nav ni en el menú de celular', async () => {
     mockApi({ user: USUARIO });
-    renderRoute('/');
+    renderRoute('/buscar');
     await esperarSesion(USUARIO);
 
     expect(

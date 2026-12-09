@@ -1,5 +1,3 @@
-import { MINUTOS_VENCIMIENTO_ENLACE } from '@buscador/shared/constants';
-
 export const RUTAS_API_AUTH = Object.freeze({
   SESION: '/auth/session',
   REGISTRO: '/auth/sign-up',
@@ -11,15 +9,21 @@ export const RUTAS_API_AUTH = Object.freeze({
   CAMBIAR_MAIL: '/auth/email-change',
   CONFIRMAR_MAIL: '/auth/email-change/confirm',
   CUENTA: '/auth/account',
+  POSTERS_DESTACADOS: '/titulos/destacados',
 });
 
-export const ASIDE_RECUPERAR = Object.freeze({
-  titulo: 'Recuperá el acceso a tu cuenta',
-  texto: `Te enviamos un enlace por mail para elegir una contraseña nueva. El enlace vence a los ${MINUTOS_VENCIMIENTO_ENLACE} minutos y se puede usar una sola vez.`,
-});
+export const BENEFICIOS_CUENTA = Object.freeze([
+  'Búsqueda ilimitada y disponibilidad por región',
+  'Filtro por tus plataformas propias',
+  'Redireccionamiento directo a la plataforma',
+]);
 
-export const ASIDE_PASSWORD_NUEVA = Object.freeze({
-  titulo: 'Elegí una contraseña nueva',
-  texto:
-    'Usá una contraseña que no hayas usado en otros sitios. Después vas a poder iniciar sesión con ella.',
-});
+export const POSTERS_FONDO_CELULAR = 12;
+
+export const TONOS_FONDO = Object.freeze([
+  'from-primary/45',
+  'from-accent/30',
+  'from-link/25',
+  'from-chip',
+  'from-border-strong/70',
+]);

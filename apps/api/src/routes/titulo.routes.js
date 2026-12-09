@@ -5,6 +5,7 @@ import { comparacionDisponibilidadQuerySchema, tituloParamsSchema } from '@busca
 import { STREAMING_AVAILABILITY_CONFIG } from '../config/streamingAvailability.config.js';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import * as tituloController from '../controllers/titulo.controller.js';
+import { cacheControl } from '../middlewares/cacheControl.middleware.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { requireSession } from '../middlewares/requireSession.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -18,6 +19,14 @@ export const tituloRoutes = Router();
 const limitarDisponibilidad = rateLimit(STREAMING_AVAILABILITY_CONFIG.RATE_LIMIT_DISPONIBILIDAD);
 const limitarComparacion = rateLimit(STREAMING_AVAILABILITY_CONFIG.RATE_LIMIT_COMPARACION);
 const limitarDetalle = rateLimit(TMDB_CONFIG.RATE_LIMIT_DETALLE);
+const limitarDestacados = rateLimit(TMDB_CONFIG.RATE_LIMIT_DESTACADOS);
+
+tituloRoutes.get(
+  '/destacados',
+  limitarDestacados,
+  cacheControl({ maxAgeSeconds: TMDB_CONFIG.MAX_AGE_DESTACADOS_SEGUNDOS }),
+  tituloController.listarDestacados,
+);
 
 tituloRoutes.get(
   '/:tipo/:tmdbId/disponibilidad/comparacion',
