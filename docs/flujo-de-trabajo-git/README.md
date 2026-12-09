@@ -94,7 +94,7 @@ Se mergea solo si se cumplen las tres condiciones:
 2. La persona que revisa aprobó y no quedan pedidos de cambio abiertos.
 3. La rama está al día con `main`.
 
-Quien aprobó el PR lo mergea con **Create a merge commit**. La rama no se borra.
+Quien aprobó el PR lo mergea con **Create a merge commit**. GitHub borra la rama sola al mergear («Automatically delete head branches»).
 
 ## Qué corre el CI en cada PR
 
@@ -111,18 +111,20 @@ Quien aprobó el PR lo mergea con **Create a merge commit**. La rama no se borra
 
 La versión del proyecto (`X.Y.Z`) la calcula [release-please](https://github.com/googleapis/release-please) a partir de los commits. Nadie la cambia a mano.
 
-1. Cada vez que el CI termina en verde sobre `main`, el workflow `Release` abre o actualiza un PR llamado «chore: publica la versión X.Y.Z», con la versión nueva en `package.json` y el `CHANGELOG.md`.
-2. Ese PR se va actualizando solo con cada merge. Cuando se quiere publicar, se mergea como cualquier otro, con **Create a merge commit**.
-3. Al mergearlo, release-please crea el tag `vX.Y.Z` y el GitHub Release con las notas del changelog.
+Cada vez que el CI termina en verde sobre `main`, el workflow `Release` publica la versión nueva sin intervención, en la misma corrida:
 
-| Commits desde la última versión                           | Versión nueva                                           |
-| --------------------------------------------------------- | ------------------------------------------------------- |
-| Algún cambio incompatible (`feat!:` o `BREAKING CHANGE:`) | Sube la major (mientras la versión sea `0.x`, la minor) |
-| Algún `feat`                                              | Sube la minor                                           |
-| Solo `fix`                                                | Sube el patch                                           |
-| Solo `refactor`, `docs`, `test` o `chore`                 | No hay versión nueva                                    |
+1. Abre el PR «chore: publica la versión X.Y.Z», con la versión nueva en `package.json` y el `CHANGELOG.md`.
+2. Marca en ese PR los checks del CI como aprobados, con el enlace a la corrida de `main`, y lo mergea con rebase.
+3. Crea el tag `vX.Y.Z` y el GitHub Release con las notas del changelog.
 
-El CI no corre sobre el PR de release, porque lo abre el token de GitHub Actions. Ese PR solo cambia la versión y el changelog, y el workflow `Release` corre recién cuando el CI de `main` termina en verde.
+| Commits desde la última versión                           | Versión nueva        |
+| --------------------------------------------------------- | -------------------- |
+| Algún cambio incompatible (`feat!:` o `BREAKING CHANGE:`) | Sube la major        |
+| Algún `feat`                                              | Sube la minor        |
+| Solo `fix`                                                | Sube el patch        |
+| Solo `refactor`, `docs`, `test` o `chore`                 | No hay versión nueva |
+
+El CI corre una sola vez por merge. Los pushes que hace el token de GitHub Actions no disparan workflows, así que ni el PR de release ni su merge vuelven a correr el CI. Ese PR solo cambia la versión y el changelog sobre el mismo código que ya pasó el CI de `main`.
 
 ## Cambios en la base de datos
 

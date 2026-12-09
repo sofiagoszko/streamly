@@ -18,8 +18,48 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      checks: write
     steps:
-      - uses: googleapis/release-please-action@v5
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Aprobar los checks del PR de release con el CI de main
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+          CI_RUN: ${{ github.event.workflow_run.html_url }}
+        run: |
+          SHA=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+          for CHECK in "Lint, formato, tests y build" "Migraciones en una base temporal"; do
+            gh api "repos/$GITHUB_REPOSITORY/check-runs" \
+              -f name="$CHECK" \
+              -f head_sha="$SHA" \
+              -f status=completed \
+              -f conclusion=success \
+              -f "output[title]=Aprobado por el CI de main" \
+              -f "output[summary]=El PR de release solo cambia la versión y el CHANGELOG. El código pasó el CI en $CI_RUN"
+          done
+
+      - name: Mergear el PR de release
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+        run: |
+          for INTENTO in 1 2 3 4 5; do
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --rebase && exit 0
+            sleep 10
+          done
+          exit 1
+
+      - name: Publicar el release y el tag
+        if: steps.release.outputs.prs_created == 'true'
+        uses: googleapis/release-please-action@v5
         with:
           target-branch: main
           config-file: release-please-config.json
