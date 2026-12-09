@@ -107,6 +107,23 @@ Quien aprobó el PR lo mergea con **Create a merge commit**. La rama no se borra
 | `npm run build`            | Que la web compile                                                          |
 | Migraciones                | Aplica todas las migraciones y el seed desde cero en una base temporal      |
 
+## Versiones y releases
+
+La versión del proyecto (`X.Y.Z`) la calcula [release-please](https://github.com/googleapis/release-please) a partir de los commits. Nadie la cambia a mano.
+
+1. Cada vez que el CI termina en verde sobre `main`, el workflow `Release` abre o actualiza un PR llamado «chore: publica la versión X.Y.Z», con la versión nueva en `package.json` y el `CHANGELOG.md`.
+2. Ese PR se va actualizando solo con cada merge. Cuando se quiere publicar, se mergea como cualquier otro, con **Create a merge commit**.
+3. Al mergearlo, release-please crea el tag `vX.Y.Z` y el GitHub Release con las notas del changelog.
+
+| Commits desde la última versión                           | Versión nueva                                           |
+| --------------------------------------------------------- | ------------------------------------------------------- |
+| Algún cambio incompatible (`feat!:` o `BREAKING CHANGE:`) | Sube la major (mientras la versión sea `0.x`, la minor) |
+| Algún `feat`                                              | Sube la minor                                           |
+| Solo `fix`                                                | Sube el patch                                           |
+| Solo `refactor`, `docs`, `test` o `chore`                 | No hay versión nueva                                    |
+
+El CI no corre sobre el PR de release, porque lo abre el token de GitHub Actions. Ese PR solo cambia la versión y el changelog, y el workflow `Release` corre recién cuando el CI de `main` termina en verde.
+
 ## Cambios en la base de datos
 
 Si la HU necesita cambiar el esquema:

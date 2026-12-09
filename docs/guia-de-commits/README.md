@@ -24,6 +24,18 @@ Pie opcional: Closes #12
 - **Cuerpo** (opcional): después de una línea en blanco. Explica el porqué cuando el encabezado no alcanza.
 - **Pie** (opcional): después de otra línea en blanco. Referencias a issues o `BREAKING CHANGE:`.
 
+### Cambios incompatibles
+
+Un cambio que rompe algo de lo que ya existe (por ejemplo, un endpoint que cambia de forma o una variable de entorno que pasa a ser obligatoria) se marca con `!` después del tipo o del alcance, o con un pie `BREAKING CHANGE:` que explique qué hay que cambiar:
+
+```
+feat(api)!: cambia el formato de la respuesta de búsqueda
+
+BREAKING CHANGE: los resultados vienen en `data.resultados` en lugar de `data`.
+```
+
+El tipo del commit decide la versión del próximo release: `feat` sube la minor, `fix` el patch y un cambio incompatible, la major. Está explicado en [Versiones y releases](../flujo-de-trabajo-git/README.md#versiones-y-releases).
+
 ## Tipos permitidos
 
 Solo estos seis. Cualquier otro hace fallar el commit.
@@ -63,7 +75,7 @@ Opcional. Es el módulo afectado, con el mismo nombre que tiene en el código y 
 | `type-empty`             | Que haya tipo                                    | Error |
 | `subject-empty`          | Que haya descripción                             | Error |
 | `subject-full-stop`      | Descripción sin punto final                      | Error |
-| `header-max-length`      | Encabezado de hasta 100 caracteres               | Error |
+| `header-max-length`      | Encabezado de hasta 150 caracteres               | Error |
 | `header-trim`            | Encabezado sin espacios al principio ni al final | Error |
 | `body-max-line-length`   | Cada línea del cuerpo de hasta 100 caracteres    | Error |
 | `footer-max-line-length` | Cada línea del pie de hasta 100 caracteres       | Error |
