@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { APP_NAME } from '../../config/app.config.js';
@@ -42,6 +42,14 @@ function navPrincipal() {
 beforeEach(() => {
   vi.resetAllMocks();
 });
+
+beforeAll(() =>
+  Promise.all([
+    import('./PaginaAdministracion.jsx'),
+    import('./PestanaMetricas.jsx'),
+    import('./PestanaUsuarios.jsx'),
+  ]),
+);
 
 describe('Acceso al panel de administración', () => {
   it('el admin ve «Administración» en la nav y en el menú de celular, y el chip ADMIN', async () => {
@@ -137,11 +145,13 @@ describe('Acceso al panel de administración', () => {
 
     await userEvent.click(within(pestanas).getByRole('link', { name: 'Usuarios' }));
 
-    expect(router.state.location.pathname).toBe('/admin/usuarios');
-    expect(within(pestanas).getByRole('link', { name: 'Usuarios' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    await waitFor(() =>
+      expect(within(pestanas).getByRole('link', { name: 'Usuarios' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
+    expect(router.state.location.pathname).toBe('/admin/usuarios');
     expect(screen.getByText(/Usuarios registrados en/)).toHaveTextContent(
       `Usuarios registrados en ${APP_NAME}`,
     );

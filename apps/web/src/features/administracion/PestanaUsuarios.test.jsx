@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError, request } from '../../services/api.service.js';
@@ -83,6 +83,10 @@ function ultimoPedidoDeUsuarios() {
 beforeEach(() => {
   vi.resetAllMocks();
 });
+
+beforeAll(() =>
+  Promise.all([import('./PaginaAdministracion.jsx'), import('./PestanaUsuarios.jsx')]),
+);
 
 describe('Pestaña de usuarios del panel de administración', () => {
   it('muestra el listado con el total, los datos de cada usuario y la paginación', async () => {

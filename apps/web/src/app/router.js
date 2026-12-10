@@ -1,6 +1,7 @@
 import { createBrowserRouter, redirect } from 'react-router';
 import { MainLayout } from './MainLayout.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
+import { ErrorPage } from './ErrorPage.jsx';
 import { PaginaBusqueda } from '../features/busqueda/PaginaBusqueda.jsx';
 import { PaginaAnimo } from '../features/animo/PaginaAnimo.jsx';
 import { PaginaDetalleTitulo } from '../features/detalle/PaginaDetalleTitulo.jsx';
@@ -18,9 +19,6 @@ import { PaginaMisPlataformas } from '../features/plataformas/PaginaMisPlataform
 import { PaginaPerfil } from '../features/perfil/PaginaPerfil.jsx';
 import { PaginaWatchlist } from '../features/watchlist/PaginaWatchlist.jsx';
 import { SoloAdmin } from '../features/administracion/SoloAdmin.jsx';
-import { PaginaAdministracion } from '../features/administracion/PaginaAdministracion.jsx';
-import { PestanaMetricas } from '../features/administracion/PestanaMetricas.jsx';
-import { PestanaUsuarios } from '../features/administracion/PestanaUsuarios.jsx';
 import {
   PESTANA_METRICAS,
   PESTANA_USUARIOS,
@@ -32,41 +30,55 @@ export const routes = [
   {
     Component: MainLayout,
     children: [
-      { path: RUTAS.BUSQUEDA, Component: PaginaBusqueda },
-      { path: RUTAS.ANIMO, Component: PaginaAnimo },
-      { path: RUTAS.DETALLE_TITULO, Component: PaginaDetalleTitulo },
-      { path: RUTAS.WATCHLIST, Component: PaginaWatchlist },
       {
-        Component: SoloConSesion,
+        ErrorBoundary: ErrorPage,
         children: [
-          { path: RUTAS.MIS_PLATAFORMAS, Component: PaginaMisPlataformas },
-          { path: RUTAS.PERFIL, Component: PaginaPerfil },
-          { path: RUTAS.CUENTA, Component: PaginaCuenta },
-        ],
-      },
-      {
-        Component: SoloAdmin,
-        children: [
+          { path: RUTAS.BUSQUEDA, Component: PaginaBusqueda },
+          { path: RUTAS.ANIMO, Component: PaginaAnimo },
+          { path: RUTAS.DETALLE_TITULO, Component: PaginaDetalleTitulo },
+          { path: RUTAS.WATCHLIST, Component: PaginaWatchlist },
           {
-            path: RUTAS.ADMIN,
-            Component: PaginaAdministracion,
+            Component: SoloConSesion,
             children: [
-              { index: true, loader: () => redirect(RUTAS.ADMIN_METRICAS) },
+              { path: RUTAS.MIS_PLATAFORMAS, Component: PaginaMisPlataformas },
+              { path: RUTAS.PERFIL, Component: PaginaPerfil },
+              { path: RUTAS.CUENTA, Component: PaginaCuenta },
+            ],
+          },
+          {
+            Component: SoloAdmin,
+            children: [
               {
-                path: PESTANA_METRICAS.to,
-                Component: PestanaMetricas,
-                handle: { pestanaAdmin: PESTANA_METRICAS },
-              },
-              {
-                path: PESTANA_USUARIOS.to,
-                Component: PestanaUsuarios,
-                handle: { pestanaAdmin: PESTANA_USUARIOS },
+                path: RUTAS.ADMIN,
+                lazy: async () => ({
+                  Component: (await import('../features/administracion/PaginaAdministracion.jsx'))
+                    .PaginaAdministracion,
+                }),
+                children: [
+                  { index: true, loader: () => redirect(RUTAS.ADMIN_METRICAS) },
+                  {
+                    path: PESTANA_METRICAS.to,
+                    lazy: async () => ({
+                      Component: (await import('../features/administracion/PestanaMetricas.jsx'))
+                        .PestanaMetricas,
+                    }),
+                    handle: { pestanaAdmin: PESTANA_METRICAS },
+                  },
+                  {
+                    path: PESTANA_USUARIOS.to,
+                    lazy: async () => ({
+                      Component: (await import('../features/administracion/PestanaUsuarios.jsx'))
+                        .PestanaUsuarios,
+                    }),
+                    handle: { pestanaAdmin: PESTANA_USUARIOS },
+                  },
+                ],
               },
             ],
           },
+          { path: '*', Component: NotFoundPage },
         ],
       },
-      { path: '*', Component: NotFoundPage },
     ],
   },
   {
@@ -74,15 +86,20 @@ export const routes = [
     Component: AuthLayout,
     children: [
       {
-        Component: SoloSinSesion,
+        ErrorBoundary: ErrorPage,
         children: [
-          { path: RUTAS.INICIAR_SESION, Component: PaginaInicioSesion },
-          { path: RUTAS.REGISTRO, Component: PaginaRegistro },
-          { path: RUTAS.RECUPERAR_PASSWORD, Component: PaginaRecuperarPassword },
+          {
+            Component: SoloSinSesion,
+            children: [
+              { path: RUTAS.INICIAR_SESION, Component: PaginaInicioSesion },
+              { path: RUTAS.REGISTRO, Component: PaginaRegistro },
+              { path: RUTAS.RECUPERAR_PASSWORD, Component: PaginaRecuperarPassword },
+            ],
+          },
+          { path: RUTAS.RESTABLECER_PASSWORD, Component: PaginaRestablecerPassword },
+          { path: RUTAS.CONFIRMAR_MAIL, Component: PaginaConfirmarMail },
         ],
       },
-      { path: RUTAS.RESTABLECER_PASSWORD, Component: PaginaRestablecerPassword },
-      { path: RUTAS.CONFIRMAR_MAIL, Component: PaginaConfirmarMail },
     ],
   },
 ];

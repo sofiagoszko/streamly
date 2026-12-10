@@ -29,4 +29,11 @@ describe('MessagePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Algo pasó' })).toBeInTheDocument();
     expect(screen.queryByRole('paragraph')).not.toBeInTheDocument();
   });
+
+  it('muestra las acciones que recibe junto al enlace al inicio', () => {
+    renderMessagePage({ titulo: 'Algo pasó', children: <button type="button">Reintentar</button> });
+
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toBeInTheDocument();
+  });
 });
