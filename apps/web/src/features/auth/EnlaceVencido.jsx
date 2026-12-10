@@ -16,7 +16,12 @@ export function EnlaceVencido({ descripcion, accion, pie = VOLVER_A_INICIAR_SESI
       role="status"
       icono={ClockIcon}
       titulo="Este enlace venció"
-      descripcion={`Los enlaces duran ${MINUTOS_VENCIMIENTO_ENLACE} minutos y solo se pueden usar una vez. ${descripcion}`}
+      descripcion={
+        <>
+          Los enlaces duran {MINUTOS_VENCIMIENTO_ENLACE} minutos y solo se pueden usar una vez.{' '}
+          {descripcion}
+        </>
+      }
       pie={pie}
     >
       {accion}
