@@ -1,5 +1,7 @@
 import { NOMBRES_REGION, TIPO_OFERTA } from '@buscador/shared/constants';
 
+export const RUTA_API_TITULOS = '/titulos';
+
 export const ETIQUETAS_OFERTA = Object.freeze({
   [TIPO_OFERTA.SUSCRIPCION]: 'Suscripción',
   [TIPO_OFERTA.GRATIS]: 'Gratis',

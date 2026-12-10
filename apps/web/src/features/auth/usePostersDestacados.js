@@ -1,5 +1,5 @@
 import { useRemoteData } from '../../hooks/useRemoteData.js';
-import { listarPostersDestacados } from './auth.api.js';
+import { listarPostersDestacados } from '../detalle/detalle.api.js';
 
 const CLAVE = 'posters-destacados';
 

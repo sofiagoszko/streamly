@@ -9,7 +9,6 @@ export const RUTAS_API_AUTH = Object.freeze({
   CAMBIAR_MAIL: '/auth/email-change',
   CONFIRMAR_MAIL: '/auth/email-change/confirm',
   CUENTA: '/auth/account',
-  POSTERS_DESTACADOS: '/titulos/destacados',
 });
 
 export const BENEFICIOS_CUENTA = Object.freeze([
