@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/sofiagoszko/streamly/compare/v1.2.0...v1.3.0) (2026-12-10)
+
+
+### Funcionalidades
+
+* **api:** prepara despliegue en vercel ([b6cd0c5](https://github.com/sofiagoszko/streamly/commit/b6cd0c5165bbec435fdfe55983715199e69a7833))
+* **api:** toma la IP del cliente de CLIENT_IP_HEADER y agrega la configuración de Vercel y el workflow de los jobs ([a5f19cb](https://github.com/sofiagoszko/streamly/commit/a5f19cbf4ea05a548d1a55fff09b8d8d1a2f0ef2))
+
 ## [1.2.0](https://github.com/sofiagoszko/streamly/compare/v1.1.0...v1.2.0) (2026-12-10)
 
 
