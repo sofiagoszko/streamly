@@ -205,9 +205,18 @@ export function listarTendencias({ tipo }) {
   const ruta = RUTA_TMDB_POR_TIPO[tipo];
   return tendenciasCache.getOrSet(tipo, async () => {
     const respuesta = await tmdbRequest(`/trending/${ruta}/week`, { language: TMDB_LANGUAGE });
-    return mapearColeccion(respuesta?.results, (item) => ({
-      posterPath: obtenerTexto(item?.poster_path),
-    }));
+    const resultados = respuesta?.results;
+    if (!Array.isArray(resultados)) {
+      return resultados;
+    }
+
+    return resultados
+      .map((item) => item?.poster_path)
+      .filter((posterPath) => TMDB_CONFIG.POSTER_PATH_PATTERN.test(posterPath))
+      .map((posterPath) => ({
+        posterUrlChica: `${TMDB_CONFIG.POSTER_DESTACADO_BASE_URLS.CHICA}${posterPath}`,
+        posterUrlGrande: `${TMDB_CONFIG.POSTER_DESTACADO_BASE_URLS.GRANDE}${posterPath}`,
+      }));
   });
 }
 

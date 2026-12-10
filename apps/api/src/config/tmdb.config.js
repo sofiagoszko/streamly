@@ -1,4 +1,4 @@
-import { TIPO_TITULO } from '@buscador/shared/constants';
+import { TIPO_TITULO, TMDB_IMAGE_BASE_URL } from '@buscador/shared/constants';
 import { crearLimite } from './rateLimit.config.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -11,8 +11,13 @@ export const RUTA_TMDB_POR_TIPO = Object.freeze({
 export const TMDB_CONFIG = Object.freeze({
   BASE_URL: 'https://api.themoviedb.org/3',
   TIMEOUT_MS: 8000,
-  POSTER_BASE_URL: 'https://image.tmdb.org/t/p/w500',
-  PROFILE_BASE_URL: 'https://image.tmdb.org/t/p/w185',
+  POSTER_BASE_URL: `${TMDB_IMAGE_BASE_URL}/w500`,
+  PROFILE_BASE_URL: `${TMDB_IMAGE_BASE_URL}/w185`,
+  POSTER_DESTACADO_BASE_URLS: Object.freeze({
+    CHICA: `${TMDB_IMAGE_BASE_URL}/w185`,
+    GRANDE: `${TMDB_IMAGE_BASE_URL}/w342`,
+  }),
+  POSTER_PATH_PATTERN: /^\/[\w-]+\.(jpg|png)$/,
   LANGUAGE: 'es-AR',
   MAX_CONCURRENT_REQUESTS: 8,
   CACHE_TTL_MS: 24 * ONE_HOUR_MS,

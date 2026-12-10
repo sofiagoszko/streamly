@@ -160,12 +160,9 @@ export const NOMBRES_REGION = Object.freeze(
 
 export const MAX_REGIONES_COMPARACION = 5;
 
-export const TMDB_LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w92';
+export const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 
-export const TMDB_POSTER_FONDO_URLS = Object.freeze({
-  CHICA: 'https://image.tmdb.org/t/p/w185',
-  GRANDE: 'https://image.tmdb.org/t/p/w342',
-});
+export const TMDB_LOGO_BASE_URL = `${TMDB_IMAGE_BASE_URL}/w92`;
 
 export const CANTIDAD_POSTERS_DESTACADOS = 24;
 

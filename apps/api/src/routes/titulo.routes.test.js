@@ -134,48 +134,55 @@ beforeEach(() => {
 });
 
 describe('GET /api/titulos/destacados', () => {
-  it('devuelve solo las rutas de los pósters, intercalando películas y series', async () => {
+  function poster(nombre) {
+    return {
+      posterUrlChica: `https://image.tmdb.org/t/p/w185/${nombre}.jpg`,
+      posterUrlGrande: `https://image.tmdb.org/t/p/w342/${nombre}.jpg`,
+    };
+  }
+
+  it('devuelve las URLs de los pósters sin repetir, intercalando películas y series', async () => {
     tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
       Promise.resolve(
         tipo === 'pelicula'
-          ? [{ posterPath: '/peli1.jpg' }, { posterPath: null }, { posterPath: '/peli2.jpg' }]
-          : [{ posterPath: '/serie1.jpg' }, { posterPath: '/peli1.jpg' }],
+          ? [poster('peli1'), poster('peli2')]
+          : [poster('serie1'), poster('peli1')],
       ),
     );
 
     const response = await request(createApp()).get('/api/titulos/destacados');
 
     expect(response.status).toBe(200);
-    expect(response.body.data).toEqual([
-      { posterPath: '/peli1.jpg' },
-      { posterPath: '/serie1.jpg' },
-      { posterPath: '/peli2.jpg' },
-    ]);
+    expect(response.body.data).toEqual([poster('peli1'), poster('serie1'), poster('peli2')]);
     expect(response.headers['cache-control']).toBe(
       `public, max-age=${TMDB_CONFIG.MAX_AGE_DESTACADOS_SEGUNDOS}`,
     );
     expect(response.headers['set-cookie']).toBeUndefined();
   });
 
-  it('descarta las rutas de imagen con un formato inesperado', async () => {
-    tmdbIntegration.listarTendencias.mockResolvedValue([
-      { posterPath: '/valido.jpg' },
-      { posterPath: 'https://otro.sitio/x.jpg' },
-      { posterPath: '/../x.jpg' },
-      { posterPath: '/script.svg' },
-    ]);
+  it('si fallan las tendencias de un tipo, devuelve los pósters del otro', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
+      tipo === 'pelicula'
+        ? Promise.reject(new ExternalServiceError('TMDB', new Error('sin conexión')))
+        : Promise.resolve([poster('serie1')]),
+    );
 
     const response = await request(createApp()).get('/api/titulos/destacados');
 
-    expect(response.body.data).toEqual([{ posterPath: '/valido.jpg' }]);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([poster('serie1')]);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+
+    consoleError.mockRestore();
   });
 
   it('devuelve como máximo la cantidad configurada de pósters', async () => {
     tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
       Promise.resolve(
-        Array.from({ length: CANTIDAD_POSTERS_DESTACADOS }, (_, indice) => ({
-          posterPath: `/${tipo}${indice}.jpg`,
-        })),
+        Array.from({ length: CANTIDAD_POSTERS_DESTACADOS }, (_, indice) =>
+          poster(`${tipo}${indice}`),
+        ),
       ),
     );
 

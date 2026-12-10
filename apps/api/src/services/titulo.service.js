@@ -11,7 +11,7 @@ import {
   comparacionDisponibilidadSchema,
   disponibilidadSchema,
 } from '../models/disponibilidad.model.js';
-import { posterDestacadoSchema, tendenciasSchema, tituloSchema } from '../models/titulo.model.js';
+import { tendenciasSchema, tituloSchema } from '../models/titulo.model.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 import * as deepLinkService from './deepLink.service.js';
 import * as plataformaService from './plataforma.service.js';
@@ -29,21 +29,26 @@ function intercalar(listas) {
 }
 
 export async function listarPostersDestacados() {
-  const tendenciasPorTipo = await Promise.all(
+  const resultados = await Promise.allSettled(
     TIPOS_TITULO.map(async (tipo) =>
       validateExternalResponse(tendenciasSchema, await tmdbIntegration.listarTendencias({ tipo })),
     ),
   );
 
-  const posterPaths = new Set(
-    intercalar(tendenciasPorTipo)
-      .filter((tendencia) => posterDestacadoSchema.safeParse(tendencia).success)
-      .map(({ posterPath }) => posterPath),
+  const fallidos = resultados.filter(({ status }) => status === 'rejected');
+  if (fallidos.length === resultados.length) {
+    throw fallidos[0].reason;
+  }
+  fallidos.forEach(({ reason }) => console.error(reason));
+
+  const tendenciasPorTipo = resultados
+    .filter(({ status }) => status === 'fulfilled')
+    .map(({ value }) => value);
+  const posters = new Map(
+    intercalar(tendenciasPorTipo).map((poster) => [poster.posterUrlGrande, poster]),
   );
 
-  return [...posterPaths]
-    .slice(0, CANTIDAD_POSTERS_DESTACADOS)
-    .map((posterPath) => ({ posterPath }));
+  return [...posters.values()].slice(0, CANTIDAD_POSTERS_DESTACADOS);
 }
 
 function obtenerDatosDisponibilidad({ tipo, tmdbId }) {

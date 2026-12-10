@@ -1,23 +1,19 @@
 import { useState } from 'react';
-import { TMDB_POSTER_FONDO_URLS } from '@buscador/shared/constants';
 
 const ESTADO_IMAGEN = Object.freeze({ CARGANDO: 'cargando', LISTA: 'lista', ERROR: 'error' });
 
-export function PosterFondo({ posterPath, tono, className = '' }) {
+export function PosterFondo({ posterUrlChica, posterUrlGrande, tono, className = '' }) {
   const [estado, setEstado] = useState(ESTADO_IMAGEN.CARGANDO);
 
   return (
     <div
       className={`aspect-2/3 overflow-hidden rounded-card bg-linear-to-b ${tono} to-background ${className}`}
     >
-      {posterPath && estado !== ESTADO_IMAGEN.ERROR && (
+      {posterUrlChica && estado !== ESTADO_IMAGEN.ERROR && (
         <picture>
-          <source
-            media="(min-width: 640px)"
-            srcSet={`${TMDB_POSTER_FONDO_URLS.GRANDE}${posterPath}`}
-          />
+          {posterUrlGrande && <source media="(min-width: 640px)" srcSet={posterUrlGrande} />}
           <img
-            src={`${TMDB_POSTER_FONDO_URLS.CHICA}${posterPath}`}
+            src={posterUrlChica}
             alt=""
             loading="lazy"
             decoding="async"

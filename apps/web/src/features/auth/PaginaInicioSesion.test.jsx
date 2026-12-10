@@ -114,12 +114,24 @@ describe('Inicio de sesión (E4HU2)', () => {
   });
 
   it('muestra de fondo los pósters destacados', async () => {
-    mockApi({ destacados: async () => [{ posterPath: '/dune.jpg' }] });
+    mockApi({
+      destacados: async () => [
+        {
+          posterUrlChica: 'https://image.tmdb.org/t/p/w185/dune.jpg',
+          posterUrlGrande: 'https://image.tmdb.org/t/p/w342/dune.jpg',
+        },
+      ],
+    });
     renderRoute('/iniciar-sesion');
 
     await waitFor(() =>
-      expect(document.querySelector('img[src$="/dune.jpg"]')).toBeInTheDocument(),
+      expect(
+        document.querySelector('img[src="https://image.tmdb.org/t/p/w185/dune.jpg"]'),
+      ).toBeInTheDocument(),
     );
+    expect(
+      document.querySelector('source[srcset="https://image.tmdb.org/t/p/w342/dune.jpg"]'),
+    ).toBeInTheDocument();
   });
 
   it('si los pósters no cargan, igual muestra el formulario', async () => {

@@ -12,11 +12,12 @@ export function FondoPosters() {
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <div className="absolute -inset-x-1/4 -inset-y-1/3 grid -rotate-12 grid-cols-3 content-center gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7 lg:gap-5">
         {CELDAS.map((indice) => {
-          const posterPath = posters[indice]?.posterPath;
+          const poster = posters[indice];
           return (
             <PosterFondo
-              key={posterPath ?? indice}
-              posterPath={posterPath}
+              key={poster?.posterUrlGrande ?? indice}
+              posterUrlChica={poster?.posterUrlChica}
+              posterUrlGrande={poster?.posterUrlGrande}
               tono={TONOS_FONDO[indice % TONOS_FONDO.length]}
               className={indice >= POSTERS_FONDO_CELULAR ? 'hidden sm:block' : ''}
             />
