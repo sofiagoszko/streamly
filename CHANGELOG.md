@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.0](https://github.com/sofiagoszko/streamly/compare/v1.0.0...v1.1.0) (2026-12-10)
+
+
+### Funcionalidades
+
+* **auth:** rediseña las pantallas de ingreso con pósters de fondo y muestra el login como entrada ([0a736c4](https://github.com/sofiagoszko/streamly/commit/0a736c4692cae67d5b05b2f45ff48899b05af844))
+* **detalle:** guarda los idiomas por plataforma y rediseña el detalle del título ([a598c4a](https://github.com/sofiagoszko/streamly/commit/a598c4ac76a727837c1f604a9709fc4333013088))
+* rediseña las pantallas de ingreso y muestra los idiomas por plataforma en el detalle ([a382350](https://github.com/sofiagoszko/streamly/commit/a382350a397ac65b5b4089fbdb93b7e51ab91ab9))
+* **web:** carga el panel de administración bajo demanda y muestra una página de error si falla una pantalla ([5f0b25a](https://github.com/sofiagoszko/streamly/commit/5f0b25a15cf52e55a0183b708b9240e1691c7498))
+
+
+### Correcciones
+
+* **auth:** evita que los pósters del fondo se superpongan ([1e7e060](https://github.com/sofiagoszko/streamly/commit/1e7e0606d0aca8b6b3f5d0533a8192072918a85b))
+* **detalle:** distingue los idiomas que no se pudieron consultar de los que no hay y avisa en las regiones sin idiomas ([8403046](https://github.com/sofiagoszko/streamly/commit/8403046b178ef24b0390875a5be151afb7052e36))
+* **disponibilidad:** normaliza las ofertas de Streaming Availability y devuelve idiomas vacíos en las plataformas sin deep link ([6516a5d](https://github.com/sofiagoszko/streamly/commit/6516a5dcc8819f56a43789afa9b0e25b4cd620c6))
+* **titulos:** arma en la API las URLs de los pósters destacados y valida que las imágenes sean de TMDB ([7d2ac45](https://github.com/sofiagoszko/streamly/commit/7d2ac45f891032925d7884856dc06f9615de3b40))
+
 ## 1.0.0 (2026-12-09)
 
 
