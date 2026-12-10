@@ -6,21 +6,21 @@ import { useRemoteData } from '../../hooks/useRemoteData.js';
 
 const MENSAJE_ERROR = 'No se pudieron buscar personas. Probá de nuevo.';
 
-export function usePersonasBusqueda({ consulta, rol, seleccionada }) {
-  const validacion = personaBusquedaSchema.safeParse({ q: consulta, rol });
+export function usePersonasBusqueda({ consulta, seleccionada }) {
+  const validacion = personaBusquedaSchema.safeParse({ q: consulta });
   const q = validacion.success ? validacion.data.q : '';
   const solicitar = useCallback(
     async ({ signal }) => {
-      const personas = await buscarPersonasBusqueda({ q, rol, signal });
+      const personas = await buscarPersonasBusqueda({ q, signal });
       if (!Array.isArray(personas)) {
         throw new Error('Respuesta de personas inválida');
       }
       return personas;
     },
-    [q, rol],
+    [q],
   );
   const respuesta = useRemoteData({
-    clave: `${rol}:${q}`,
+    clave: q,
     habilitado: validacion.success && !seleccionada,
     solicitar,
     esperaMs: DEBOUNCE_BUSQUEDA_PERSONAS_MS,

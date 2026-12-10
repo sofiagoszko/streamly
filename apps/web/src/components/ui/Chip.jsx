@@ -9,6 +9,7 @@ const SIZES = {
 const VARIANTS = {
   filled: 'bg-chip text-chip-foreground',
   outline: 'border border-border text-muted',
+  destacado: 'border border-destacado/50 bg-chip text-chip-foreground',
 };
 
 export function Chip({

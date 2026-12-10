@@ -33,9 +33,17 @@ export const routes = [
       {
         ErrorBoundary: ErrorPage,
         children: [
-          { path: RUTAS.BUSQUEDA, Component: PaginaBusqueda },
+          {
+            path: RUTAS.BUSQUEDA,
+            Component: PaginaBusqueda,
+            handle: { anchoCompleto: true },
+          },
           { path: RUTAS.ANIMO, Component: PaginaAnimo },
-          { path: RUTAS.DETALLE_TITULO, Component: PaginaDetalleTitulo },
+          {
+            path: RUTAS.DETALLE_TITULO,
+            Component: PaginaDetalleTitulo,
+            handle: { anchoCompleto: true },
+          },
           { path: RUTAS.WATCHLIST, Component: PaginaWatchlist },
           {
             Component: SoloConSesion,

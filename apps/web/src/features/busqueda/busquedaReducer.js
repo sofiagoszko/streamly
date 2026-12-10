@@ -5,10 +5,8 @@ export const FILTROS_INICIALES = Object.freeze({
   tipo: '',
   anio: '',
   genero: '',
-  actor: '',
-  actorNombre: '',
-  director: '',
-  directorNombre: '',
+  persona: '',
+  personaNombre: '',
   soloPropias: false,
 });
 
@@ -42,10 +40,8 @@ export function obtenerEstadoInicial(estadoGuardado) {
       tipo: textoGuardado(filtrosGuardados?.tipo),
       anio: textoGuardado(filtrosGuardados?.anio),
       genero: textoGuardado(filtrosGuardados?.genero),
-      actor: textoGuardado(filtrosGuardados?.actor),
-      actorNombre: textoGuardado(filtrosGuardados?.actorNombre),
-      director: textoGuardado(filtrosGuardados?.director),
-      directorNombre: textoGuardado(filtrosGuardados?.directorNombre),
+      persona: textoGuardado(filtrosGuardados?.persona),
+      personaNombre: textoGuardado(filtrosGuardados?.personaNombre),
       soloPropias: Boolean(filtrosGuardados?.soloPropias),
     },
     ...RESULTADOS_VACIOS,
@@ -63,8 +59,7 @@ export function prepararFiltros(filtrosConsulta, pagina) {
     tipo: filtrosConsulta.tipo || undefined,
     anio: filtrosConsulta.anio || undefined,
     genero: filtrosConsulta.genero || undefined,
-    actor: filtrosConsulta.actor || undefined,
-    director: filtrosConsulta.director || undefined,
+    persona: filtrosConsulta.persona || undefined,
     pagina,
   };
 }
@@ -82,8 +77,7 @@ export function convertirFiltros(filtrosValidos) {
     tipo: filtrosValidos.tipo ?? '',
     anio: filtrosValidos.anio === undefined ? '' : String(filtrosValidos.anio),
     genero: filtrosValidos.genero === undefined ? '' : String(filtrosValidos.genero),
-    actor: filtrosValidos.actor === undefined ? '' : String(filtrosValidos.actor),
-    director: filtrosValidos.director === undefined ? '' : String(filtrosValidos.director),
+    persona: filtrosValidos.persona === undefined ? '' : String(filtrosValidos.persona),
   };
 }
 

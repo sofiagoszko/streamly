@@ -14,6 +14,14 @@ const SIZES = {
   md: 'min-h-12 rounded-field px-5',
   compact: 'min-h-11 rounded-field px-5 py-2',
   sm: 'min-h-10 rounded-field px-4 py-1.5 text-sm',
+  pillIconOnMobile:
+    'relative size-11 shrink-0 rounded-full sm:size-auto sm:min-h-11 sm:px-5 sm:py-2',
+};
+
+const WIDTHS = {
+  true: 'w-full',
+  false: 'w-auto',
+  mobile: 'w-full sm:w-auto',
 };
 
 export function buttonClassName({
@@ -22,5 +30,5 @@ export function buttonClassName({
   fullWidth = true,
   className = '',
 } = {}) {
-  return `inline-flex ${fullWidth ? 'w-full' : 'w-auto'} cursor-pointer items-center justify-center gap-2 font-semibold transition-colors duration-150 ${FOCUS_RING_CLASS_NAME} active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  return `inline-flex ${WIDTHS[fullWidth]} cursor-pointer items-center justify-center gap-2 font-semibold transition-colors duration-150 ${FOCUS_RING_CLASS_NAME} active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
 }

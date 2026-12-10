@@ -3,10 +3,18 @@ const TITLE_SIZES = {
   hero: 'text-3xl sm:text-4xl',
 };
 
-export function PageHeader({ titulo, descripcion, size = 'page', className = '' }) {
+export function PageHeader({ titulo, destacado, descripcion, size = 'page', className = '' }) {
   return (
     <header className={`space-y-2 ${className}`}>
-      <h1 className={`font-extrabold tracking-tight ${TITLE_SIZES[size]}`}>{titulo}</h1>
+      <h1 className={`font-extrabold tracking-tight ${TITLE_SIZES[size]}`}>
+        {titulo}
+        {destacado && (
+          <>
+            {' '}
+            <span className="text-destacado">{destacado}</span>
+          </>
+        )}
+      </h1>
       {descripcion && <p className="text-muted">{descripcion}</p>}
     </header>
   );

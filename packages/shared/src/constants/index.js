@@ -8,9 +8,6 @@ export const TIPO_TITULO = Object.freeze({
 
 export const TIPOS_TITULO = Object.values(TIPO_TITULO);
 
-export const ROL_PERSONA = Object.freeze({ ACTOR: 'actor', DIRECTOR: 'director' });
-export const ROLES_PERSONA = Object.values(ROL_PERSONA);
-
 export const ROL_USUARIO = Object.freeze({ USUARIO: 'usuario', ADMINISTRADOR: 'administrador' });
 export const ROLES_USUARIO = Object.values(ROL_USUARIO);
 
@@ -90,6 +87,20 @@ export const TIPOS_OFERTA_INCLUIDOS = Object.freeze([
   TIPO_OFERTA.GRATIS,
   TIPO_OFERTA.CON_ANUNCIOS,
 ]);
+
+export const FUENTE_PUNTUACION = Object.freeze({
+  TMDB: 'tmdb',
+  IMDB: 'imdb',
+  ROTTEN_TOMATOES: 'rotten_tomatoes',
+});
+
+export const FUNCION_EQUIPO = Object.freeze({
+  CREACION: 'creacion',
+  DIRECCION: 'direccion',
+  GUION: 'guion',
+});
+
+export const FUNCIONES_EQUIPO = Object.values(FUNCION_EQUIPO);
 
 export const ESTADO_NOTIFICACION = Object.freeze({
   PENDIENTE: 'pendiente',

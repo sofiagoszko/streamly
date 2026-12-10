@@ -11,8 +11,8 @@ import { usePersonasBusqueda } from './usePersonasBusqueda.js';
 const MENSAJE_ERROR_PERSONA = 'No se pudieron cargar los datos de la persona. Probá de nuevo.';
 
 export function SelectorPersona({
-  rol,
   etiqueta,
+  placeholder,
   persona,
   consulta,
   onConsultaChange,
@@ -27,18 +27,17 @@ export function SelectorPersona({
   const texto = consulta.trim();
   const { personas, isLoading, error, reintentar } = usePersonasBusqueda({
     consulta: texto,
-    rol,
     seleccionada: Boolean(persona?.id),
   });
-  const seleccionValida = personaIdBusquedaSchema.safeParse({ id: persona?.id, rol });
+  const seleccionValida = personaIdBusquedaSchema.safeParse({ id: persona?.id });
   const idPersona = seleccionValida.success ? seleccionValida.data.id : null;
   const necesitaNombre = Boolean(persona?.id && !persona.nombre && seleccionValida.success);
   const solicitarPersona = useCallback(
-    ({ signal }) => obtenerPersonaBusqueda({ id: idPersona, rol, signal }),
-    [idPersona, rol],
+    ({ signal }) => obtenerPersonaBusqueda({ id: idPersona, signal }),
+    [idPersona],
   );
   const respuestaPersona = useRemoteData({
-    clave: `${rol}:${persona?.id ?? ''}`,
+    clave: persona?.id ? String(persona.id) : null,
     habilitado: necesitaNombre,
     solicitar: solicitarPersona,
     mensajeError: MENSAJE_ERROR_PERSONA,
@@ -58,7 +57,7 @@ export function SelectorPersona({
     }
   }, [fallaronDatosPersona, onErrorPersona]);
 
-  const consultaValida = personaBusquedaSchema.safeParse({ q: texto, rol });
+  const consultaValida = personaBusquedaSchema.safeParse({ q: texto });
   const mostrarOpciones =
     popupAbierto && !persona?.id && consultaValida.success && personas.length > 0;
 
@@ -129,7 +128,7 @@ export function SelectorPersona({
           onKeyDown={handleKeyDown}
           onFocus={() => setPopupAbierto(true)}
           autoComplete="off"
-          placeholder={`Buscar ${etiqueta.toLocaleLowerCase('es')}...`}
+          placeholder={placeholder}
         />
       </div>
       {persona?.id && respuestaPersona.isLoading && (
@@ -155,7 +154,7 @@ export function SelectorPersona({
         <ul
           id={listId}
           role="listbox"
-          aria-label={`Opciones de ${etiqueta.toLocaleLowerCase('es')}`}
+          aria-label={`Opciones de ${etiqueta}`}
           className={cardClassName({
             padding: 'none',
             className: 'absolute z-10 mt-1 max-h-60 w-full overflow-auto p-1 shadow-lg',

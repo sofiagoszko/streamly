@@ -120,7 +120,7 @@ describe('GET /api/busqueda', () => {
     const generoTmdb = await request(createApp()).get('/api/busqueda').query({ genero: '18' });
     const nombreEnUrl = await request(createApp())
       .get('/api/busqueda')
-      .query({ q: 'dune', actorNombre: 'Leonardo DiCaprio' });
+      .query({ q: 'dune', personaNombre: 'Leonardo DiCaprio' });
 
     expect(sinFiltros.status).toBe(400);
     expect(generoTmdb.status).toBe(400);
@@ -239,21 +239,16 @@ describe('opciones de filtros de búsqueda', () => {
     expect(tmdbIntegration.listarGenerosPorTipo).toHaveBeenCalledWith('serie');
   });
 
-  it('busca y valida personas por nombre y rol', async () => {
-    const response = await request(createApp()).get('/api/busqueda/personas').query({
-      q: 'Leo',
-      rol: 'actor',
-    });
+  it('busca actores y directores por nombre', async () => {
+    const response = await request(createApp()).get('/api/busqueda/personas').query({ q: 'Leo' });
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual([{ id: 6193, nombre: 'Leonardo DiCaprio', fotoUrl: null }]);
     expect(tmdbIntegration.buscarPersonas).toHaveBeenCalledWith({ q: 'Leo', pagina: 1 });
   });
 
-  it('resuelve el nombre desde el ID de la persona y comprueba el rol', async () => {
-    const response = await request(createApp()).get('/api/busqueda/personas/6193').query({
-      rol: 'actor',
-    });
+  it('resuelve el nombre desde el ID de la persona y comprueba que actuó o dirigió', async () => {
+    const response = await request(createApp()).get('/api/busqueda/personas/6193');
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({ id: 6193, nombre: 'Leonardo DiCaprio', fotoUrl: null });
@@ -261,14 +256,30 @@ describe('opciones de filtros de búsqueda', () => {
     expect(tmdbIntegration.obtenerCreditosCombinados).toHaveBeenCalledWith({ personaId: 6193 });
   });
 
-  it('valida el largo, el rol y los parámetros de la búsqueda de personas', async () => {
-    const response = await request(createApp()).get('/api/busqueda/personas').query({
-      q: 'L',
-      rol: 'guionista',
-      extra: 'no permitido',
-    });
+  it('valida el largo y rechaza parámetros desconocidos en la búsqueda de personas', async () => {
+    const corta = await request(createApp()).get('/api/busqueda/personas').query({ q: 'L' });
+    const conRol = await request(createApp())
+      .get('/api/busqueda/personas')
+      .query({ q: 'Leo', rol: 'actor' });
 
-    expect(response.status).toBe(400);
+    expect(corta.status).toBe(400);
+    expect(conRol.status).toBe(400);
     expect(tmdbIntegration.buscarPersonas).not.toHaveBeenCalled();
+  });
+
+  it('filtra la búsqueda de títulos por persona', async () => {
+    const response = await request(createApp())
+      .get('/api/busqueda')
+      .query({ q: 'dune', tipo: 'pelicula', persona: '6193' });
+    const conActor = await request(createApp())
+      .get('/api/busqueda')
+      .query({ q: 'dune', actor: '6193' });
+
+    expect(response.status).toBe(200);
+    expect(tmdbIntegration.obtenerCreditosPersona).toHaveBeenCalledWith({
+      personaId: 6193,
+      tipo: 'pelicula',
+    });
+    expect(conActor.status).toBe(400);
   });
 });

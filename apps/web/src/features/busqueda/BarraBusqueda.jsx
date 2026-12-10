@@ -1,7 +1,7 @@
 import { Button } from '../../components/ui/Button.jsx';
-import { Card } from '../../components/ui/Card.jsx';
 import { SearchField } from '../../components/ui/SearchField.jsx';
-import { ChevronDownIcon, FiltersIcon } from '../../components/ui/icons.jsx';
+import { SearchIcon } from '../../components/ui/icons.jsx';
+import { BotonFiltros } from './BotonFiltros.jsx';
 
 export function BarraBusqueda({
   titulo,
@@ -14,54 +14,37 @@ export function BarraBusqueda({
   onAlternarFiltros,
 }) {
   return (
-    <Card padding="sm" elevated className="flex flex-col gap-3 md:flex-row md:items-center">
-      <div className="flex-1">
+    <div className="flex items-center gap-2 p-1.5 pl-1 sm:gap-3">
+      <div className="min-w-0 flex-1">
         <label htmlFor="q" className="sr-only">
           Título
         </label>
         <SearchField
           id="q"
           name="q"
-          tone="inset"
+          tone="bare"
           value={titulo}
           onChange={onChange}
           placeholder="Buscá una película o serie"
           required={tituloRequerido}
         />
       </div>
-      <div className="flex gap-3">
-        <Button
-          variant={filtrosAbiertos ? 'soft' : 'secondary'}
-          size="compact"
-          fullWidth={false}
-          aria-label={cantidadFiltros > 0 ? `Filtros, ${cantidadFiltros} activos` : 'Filtros'}
-          aria-expanded={filtrosAbiertos}
-          aria-controls={panelFiltrosId}
-          onClick={onAlternarFiltros}
-          className="flex-1 md:flex-none"
-        >
-          <FiltersIcon className="size-4" />
-          Filtros
-          {cantidadFiltros > 0 && (
-            <span className="rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
-              {cantidadFiltros}
-            </span>
-          )}
-          <ChevronDownIcon
-            className={`size-4 transition-transform duration-150 ${filtrosAbiertos ? 'rotate-180' : ''}`}
-          />
-        </Button>
-        <Button
-          type="submit"
-          size="compact"
-          fullWidth={false}
-          loading={isLoading}
-          loadingText="Buscando…"
-          className="flex-1 md:flex-none"
-        >
-          Buscar
-        </Button>
-      </div>
-    </Card>
+      <BotonFiltros
+        cantidadFiltros={cantidadFiltros}
+        abierto={filtrosAbiertos}
+        panelId={panelFiltrosId}
+        onAlternar={onAlternarFiltros}
+      />
+      <Button
+        type="submit"
+        size="pillIconOnMobile"
+        fullWidth={false}
+        loading={isLoading}
+        loadingText={<span className="sr-only sm:not-sr-only">Buscando…</span>}
+      >
+        <SearchIcon className="size-5 sm:hidden" />
+        <span className="sr-only sm:not-sr-only">Buscar</span>
+      </Button>
+    </div>
   );
 }

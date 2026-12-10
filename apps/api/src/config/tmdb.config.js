@@ -1,4 +1,4 @@
-import { TIPO_TITULO, TMDB_IMAGE_BASE_URL } from '@buscador/shared/constants';
+import { FUNCION_EQUIPO, TIPO_TITULO, TMDB_IMAGE_BASE_URL } from '@buscador/shared/constants';
 import { crearLimite } from './rateLimit.config.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -7,6 +7,23 @@ export const RUTA_TMDB_POR_TIPO = Object.freeze({
   [TIPO_TITULO.PELICULA]: 'movie',
   [TIPO_TITULO.SERIE]: 'tv',
 });
+
+export const APPEND_FICHA_POR_TIPO = Object.freeze({
+  [TIPO_TITULO.PELICULA]: 'credits,release_dates',
+  [TIPO_TITULO.SERIE]: 'aggregate_credits,content_ratings',
+});
+
+export const FUNCION_EQUIPO_POR_JOB_TMDB = Object.freeze({
+  Director: FUNCION_EQUIPO.DIRECCION,
+  Screenplay: FUNCION_EQUIPO.GUION,
+  Writer: FUNCION_EQUIPO.GUION,
+});
+
+export const PAISES_CLASIFICACION = Object.freeze(['AR', 'US']);
+
+export const DEPARTAMENTOS_PERSONA_BUSQUEDA = Object.freeze(['acting', 'directing']);
+
+export const JOB_DIRECTOR = 'director';
 
 export const TMDB_CONFIG = Object.freeze({
   BASE_URL: 'https://api.themoviedb.org/3',
@@ -26,6 +43,12 @@ export const TMDB_CONFIG = Object.freeze({
   CACHE_MAX_ENTRIES_TENDENCIAS: 2,
   CACHE_MAX_ENTRIES_PERSONAS: 500,
   CACHE_MAX_ENTRIES_ROLES_PERSONA: 1000,
+  CACHE_MAX_ENTRIES_FICHAS: 2000,
+  CACHE_MAX_ENTRIES_RECOMENDACIONES: 2000,
+  MAX_REPARTO: 12,
+  MAX_EQUIPO: 6,
+  MAX_TITULOS_SIMILARES: 18,
+  MAX_LARGO_CLASIFICACION: 12,
   MAX_PAGINAS_BUSQUEDA_FILTRADA: 3,
   MAX_PAGINAS_BUSQUEDA_PERSONAS: 2,
   MAX_PERSONAS_SUGERIDAS: 8,
@@ -35,6 +58,7 @@ export const TMDB_CONFIG = Object.freeze({
   RATE_LIMIT_BUSQUEDA: crearLimite(30),
   RATE_LIMIT_PERSONAS: crearLimite(30),
   RATE_LIMIT_DETALLE: crearLimite(60),
+  RATE_LIMIT_SIMILARES: crearLimite(30),
   RATE_LIMIT_DESTACADOS: crearLimite(30),
   MAX_AGE_DESTACADOS_SEGUNDOS: 60 * 60,
 });

@@ -133,7 +133,7 @@ describe('router de la aplicación', () => {
 
     await user.click(screen.getByRole('link', { name: 'Volver a la búsqueda' }));
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Resultados para "Dune"' }),
+      await screen.findByRole('heading', { level: 2, name: 'Resultados para “Dune”' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Título')).toHaveValue('Dune');
     expect(screen.getByRole('heading', { level: 3, name: 'Dune' })).toBeInTheDocument();

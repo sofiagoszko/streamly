@@ -5,7 +5,6 @@ import {
   GENEROS_BUSQUEDA_IDS,
   MAX_LARGO_TEXTO_BUSQUEDA,
   PAGINA_MAXIMA,
-  ROLES_PERSONA,
   TIPOS_TITULO,
   TMDB_ID_MAXIMO,
 } from '../constants/index.js';
@@ -28,18 +27,10 @@ export const personaBusquedaSchema = z
       .trim()
       .min(2, 'Ingresá al menos dos letras para buscar personas')
       .max(MAX_LARGO_TEXTO_BUSQUEDA),
-    rol: z.enum(ROLES_PERSONA),
   })
   .strict();
 
-export const personaIdBusquedaSchema = z
-  .object({
-    id: tmdbIdSchema,
-    rol: z.enum(ROLES_PERSONA),
-  })
-  .strict();
-
-export const personaRolSchema = z.object({ rol: z.enum(ROLES_PERSONA) }).strict();
+export const personaIdBusquedaSchema = z.object({ id: tmdbIdSchema }).strict();
 
 const filtrosBusquedaSchema = z
   .object({
@@ -52,8 +43,7 @@ const filtrosBusquedaSchema = z
       .max(ANIO_MAXIMO, `El año debe ser menor o igual a ${ANIO_MAXIMO}`)
       .optional(),
     genero: z.enum(GENEROS_BUSQUEDA_IDS).optional(),
-    actor: tmdbIdSchema.optional(),
-    director: tmdbIdSchema.optional(),
+    persona: tmdbIdSchema.optional(),
     pagina: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   })
   .strict();
@@ -61,11 +51,8 @@ const filtrosBusquedaSchema = z
 export const busquedaPropiasSchema = filtrosBusquedaSchema;
 
 // Una búsqueda necesita un texto o al menos un filtro; sin nada es solo recorrer el catálogo
-export function tieneCriterioBusqueda({ q, tipo, anio, genero, actor, director } = {}) {
-  return (
-    Boolean(q?.trim()) ||
-    [tipo, anio, genero, actor, director].some((filtro) => filtro !== undefined)
-  );
+export function tieneCriterioBusqueda({ q, tipo, anio, genero, persona } = {}) {
+  return Boolean(q?.trim()) || [tipo, anio, genero, persona].some((filtro) => filtro !== undefined);
 }
 
 export const busquedaSchema = filtrosBusquedaSchema.refine(tieneCriterioBusqueda, {
@@ -74,5 +61,5 @@ export const busquedaSchema = filtrosBusquedaSchema.refine(tieneCriterioBusqueda
 });
 
 export function tieneFiltrosAvanzados(filtros = {}) {
-  return Boolean(filtros.genero || filtros.actor || filtros.director);
+  return Boolean(filtros.genero || filtros.persona);
 }

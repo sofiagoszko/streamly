@@ -3,7 +3,6 @@ import {
   busquedaSchema,
   personaBusquedaSchema,
   personaIdBusquedaSchema,
-  personaRolSchema,
 } from '@buscador/shared/schemas';
 import * as busquedaController from '../controllers/busqueda.controller.js';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
@@ -26,7 +25,7 @@ busquedaRoutes.get(
 busquedaRoutes.get(
   '/personas/:id',
   limitarBusquedaPersonas,
-  validate({ params: personaIdBusquedaSchema.pick({ id: true }), query: personaRolSchema }),
+  validate({ params: personaIdBusquedaSchema }),
   busquedaController.obtenerPersona,
 );
 busquedaRoutes.get(

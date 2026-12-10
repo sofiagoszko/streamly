@@ -34,6 +34,8 @@
   --panel-accent: #b79af0;
 
   --rating: #e6a100;
+  --rating-critica: #d4351c;
+  --destacado: #6d3fc4;
   --switch-knob: #ffffff;
   --skeleton: #e9e4f0;
   --grafico-secundario: #b79af0;
@@ -71,6 +73,8 @@
   --panel-accent: #b79af0;
 
   --rating: #f5b82e;
+  --rating-critica: #ff6b4f;
+  --destacado: #b79af0;
   --switch-knob: #ffffff;
   --skeleton: #271d36;
   --grafico-secundario: #a98af0;
@@ -169,9 +173,20 @@
   --color-plataforma-inactiva: var(--plataforma-inactiva);
   --color-plataforma-inactiva-foreground: var(--plataforma-inactiva-foreground);
   --color-rating: var(--rating);
+  --color-rating-critica: var(--rating-critica);
+  --color-destacado: var(--destacado);
   --color-switch-knob: var(--switch-knob);
   --color-skeleton: var(--skeleton);
   --color-grafico-secundario: var(--grafico-secundario);
+
+  --animate-desplegar: desplegar 180ms ease-out;
+
+  @keyframes desplegar {
+    from {
+      opacity: 0;
+      transform: translateY(-0.25rem);
+    }
+  }
 
   --radius-card: 1rem;
   --radius-field: 0.75rem;

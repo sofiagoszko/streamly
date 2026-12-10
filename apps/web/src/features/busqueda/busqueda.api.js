@@ -10,16 +10,10 @@ export function listarGenerosBusqueda({ signal } = {}) {
   return request(RUTAS_API_BUSQUEDA.GENEROS, { signal });
 }
 
-export function buscarPersonasBusqueda({ q, rol, signal }) {
-  return request(RUTAS_API_BUSQUEDA.PERSONAS, {
-    params: { q, rol },
-    signal,
-  });
+export function buscarPersonasBusqueda({ q, signal }) {
+  return request(RUTAS_API_BUSQUEDA.PERSONAS, { params: { q }, signal });
 }
 
-export function obtenerPersonaBusqueda({ id, rol, signal }) {
-  return request(`${RUTAS_API_BUSQUEDA.PERSONAS}/${id}`, {
-    params: { rol },
-    signal,
-  });
+export function obtenerPersonaBusqueda({ id, signal }) {
+  return request(`${RUTAS_API_BUSQUEDA.PERSONAS}/${encodeURIComponent(id)}`, { signal });
 }

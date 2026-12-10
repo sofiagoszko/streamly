@@ -115,8 +115,7 @@ describe('GET /api/busqueda/propias', () => {
     const res = await buscarConSesion({
       q: 'Dune',
       genero: 'drama',
-      actor: '6193',
-      director: '525',
+      persona: '6193',
     });
 
     expect(res.status).toBe(200);
@@ -125,8 +124,7 @@ describe('GET /api/busqueda/propias', () => {
       expect.objectContaining({
         q: 'Dune',
         genero: 'drama',
-        actor: 6193,
-        director: 525,
+        persona: 6193,
         pagina: 1,
       }),
       { avanzarSiVacio: false },

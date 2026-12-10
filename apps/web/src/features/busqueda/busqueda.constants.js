@@ -19,6 +19,10 @@ export const RUTAS_API_BUSQUEDA = Object.freeze({
 
 export const DEBOUNCE_BUSQUEDA_PERSONAS_MS = 250;
 
+export const ETIQUETA_FILTRO_PERSONA = 'Actor / director';
+
+export const PLACEHOLDER_FILTRO_PERSONA = 'Buscar actor o director…';
+
 export const CARDS_CARGANDO = 10;
 
 export const MAX_PAGINAS_RESTAURABLES = 5;

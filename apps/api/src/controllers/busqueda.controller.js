@@ -24,9 +24,6 @@ export async function buscarPersonas(req, res) {
 }
 
 export async function obtenerPersona(req, res) {
-  const data = await busquedaService.obtenerPersona({
-    id: req.validated.params.id,
-    rol: req.validated.query.rol,
-  });
+  const data = await busquedaService.obtenerPersona({ id: req.validated.params.id });
   res.json({ data });
 }

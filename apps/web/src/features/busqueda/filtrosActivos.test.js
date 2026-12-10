@@ -3,24 +3,30 @@ import { FILTROS_INICIALES } from './busquedaReducer.js';
 import { listarFiltrosActivos } from './filtrosActivos.js';
 
 describe('listarFiltrosActivos', () => {
-  it('arma una etiqueta por cada filtro elegido, con el nombre del género y de las personas', () => {
+  it('arma una etiqueta por cada filtro elegido, con el nombre del género y de la persona', () => {
     const filtros = {
       ...FILTROS_INICIALES,
       q: 'Dune',
       tipo: 'serie',
       anio: '2021',
       genero: '18',
-      actor: '6193',
-      actorNombre: 'Leonardo DiCaprio',
-      director: '525',
+      persona: '6193',
+      personaNombre: 'Leonardo DiCaprio',
     };
 
     expect(listarFiltrosActivos(filtros, [{ id: 18, nombre: 'Drama' }])).toEqual([
       { clave: 'tipo', etiqueta: 'Series' },
       { clave: 'anio', etiqueta: '2021' },
       { clave: 'genero', etiqueta: 'Género: Drama' },
-      { clave: 'actor', etiqueta: 'Actor: Leonardo DiCaprio', esPersona: true },
-      { clave: 'director', etiqueta: 'Director: Persona 525', esPersona: true },
+      { clave: 'persona', etiqueta: 'Actor / director: Leonardo DiCaprio', esPersona: true },
+    ]);
+  });
+
+  it('usa el id de la persona si todavía no se cargó su nombre', () => {
+    const filtros = { ...FILTROS_INICIALES, persona: '525' };
+
+    expect(listarFiltrosActivos(filtros)).toEqual([
+      { clave: 'persona', etiqueta: 'Actor / director: Persona 525', esPersona: true },
     ]);
   });
 
