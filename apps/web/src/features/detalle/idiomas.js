@@ -1,4 +1,5 @@
 import { LOCALE } from '../../config/app.config.js';
+import { pluralizar } from '../../utils/pluralizar.js';
 
 const nombresIdioma = new Intl.DisplayNames([LOCALE], { type: 'language', fallback: 'code' });
 
@@ -30,7 +31,7 @@ export function nombreIdioma(codigo) {
 }
 
 export function formatearCantidadIdiomas(cantidad) {
-  return `${cantidad} ${cantidad === 1 ? 'idioma' : 'idiomas'}`;
+  return pluralizar(cantidad, 'idioma', 'idiomas');
 }
 
 export function ordenarIdiomas(codigos, preferido) {

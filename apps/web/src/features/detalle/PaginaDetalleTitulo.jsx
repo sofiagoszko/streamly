@@ -1,38 +1,31 @@
 import { useMemo } from 'react';
-import { CODIGOS_REGION_SOPORTADOS, REGION_SOURCE } from '@buscador/shared/constants';
+import { CODIGOS_REGION_SOPORTADOS } from '@buscador/shared/constants';
 import { useParams } from 'react-router';
 import { NotFoundPage } from '../../app/NotFoundPage.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
-import { Card } from '../../components/ui/Card.jsx';
-import { Chip } from '../../components/ui/Chip.jsx';
-import { ExternalLink } from '../../components/ui/ExternalLink.jsx';
-import { PageHeader } from '../../components/ui/PageHeader.jsx';
-import { Poster } from '../../components/ui/Poster.jsx';
-import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
-import { ArrowUpRightIcon } from '../../components/ui/icons.jsx';
-import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
+import { Container } from '../../components/ui/Container.jsx';
 import { useRegion } from '../../contexts/region/RegionContext.js';
 import { useSession } from '../../contexts/session/SessionContext.js';
-import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../busqueda/busqueda.constants.js';
-import { useDetalleTitulo } from './useDetalleTitulo.js';
-import { AttributionDisponibilidad } from '../../components/ui/Attribution.jsx';
+import { API_ERROR_CODES } from '../../services/api.service.js';
 import { BotonWatchlist } from '../watchlist/BotonWatchlist.jsx';
+import { useWatchlistTitle } from '../watchlist/useWatchlistTitle.js';
 import { ComparadorRegiones } from './ComparadorRegiones.jsx';
-import { DatosDetalle } from './DatosDetalle.jsx';
 import { DetalleTituloCargando } from './DetalleTituloCargando.jsx';
-import { LeyendaDisponibilidad } from './LeyendaDisponibilidad.jsx';
 import { marcarPlataformasPropias } from './detalle.constants.js';
-import { ListaOfertas } from './ListaOfertas.jsx';
+import { HeroTitulo } from './HeroTitulo.jsx';
+import { IdiomasDisponibles } from './IdiomasDisponibles.jsx';
+import { RepartoEquipo } from './RepartoEquipo.jsx';
+import { SeccionDisponibilidad } from './SeccionDisponibilidad.jsx';
+import { TitulosSimilares } from './TitulosSimilares.jsx';
 import { VolverBusqueda } from './VolverBusqueda.jsx';
+import { useDetalleTitulo } from './useDetalleTitulo.js';
 import { useDisponibilidad } from './useDisponibilidad.js';
 import { useDistincionPropias } from './useDistincionPropias.js';
-import { API_ERROR_CODES } from '../../services/api.service.js';
-import { useWatchlistTitle } from '../watchlist/useWatchlistTitle.js';
 
 export function PaginaDetalleTitulo() {
   const { tipo, tmdbId } = useParams();
   const { region, source, loading: regionLoading } = useRegion();
-  const { titulo, isLoading, error, errorCode } = useDetalleTitulo({ tipo, tmdbId });
+  const { titulo, isLoading, error, errorCode, reintentar } = useDetalleTitulo({ tipo, tmdbId });
   const {
     ofertas,
     enlaceTmdb,
@@ -63,14 +56,18 @@ export function PaginaDetalleTitulo() {
 
   if (error) {
     if (errorCode === API_ERROR_CODES.NOT_FOUND) {
-      return <NotFoundPage />;
+      return (
+        <Container className="pt-8">
+          <NotFoundPage />
+        </Container>
+      );
     }
 
     return (
-      <section className="space-y-6">
+      <Container as="section" className="space-y-6 pt-8">
         <VolverBusqueda />
-        <Alert>{error}</Alert>
-      </section>
+        <Alert onRetry={reintentar}>{error}</Alert>
+      </Container>
     );
   }
 
@@ -78,132 +75,67 @@ export function PaginaDetalleTitulo() {
     return null;
   }
 
-  const nombre = titulo.nombre ?? 'Título no disponible';
+  const disponibilidadLista = !cargandoDisponibilidad && !errorDisponibilidad;
 
   return (
-    <section className="space-y-8">
-      <VolverBusqueda />
+    <>
+      <HeroTitulo
+        titulo={titulo}
+        accionWatchlist={
+          <BotonWatchlist
+            agregado={agregado}
+            estadoCargado={estadoWatchlistCargado}
+            cargando={cargandoWatchlist}
+            actualizando={actualizandoWatchlist}
+            onAlternar={alternarWatchlist}
+          />
+        }
+        avisoWatchlist={
+          user &&
+          errorWatchlist && (
+            <Alert onRetry={reintentarWatchlist}>
+              {errorWatchlist}
+              {estadoWatchlistCargado &&
+                ` Estado guardado: ${agregado ? 'está en tu watchlist.' : 'no está en tu watchlist.'}`}
+            </Alert>
+          )
+        }
+      />
 
-      <Card
-        as="article"
-        padding="lg"
-        elevated
-        className="grid gap-8 md:grid-cols-[minmax(12rem,18rem)_1fr]"
-      >
-        <Poster
-          posterUrl={titulo.posterUrl}
-          nombre={nombre}
-          loading="eager"
-          className="mx-auto aspect-2/3 w-full max-w-xs self-start rounded-card"
+      <Container className="space-y-8 pt-8">
+        <SeccionDisponibilidad
+          region={region}
+          source={source}
+          regionLoading={regionLoading}
+          ofertas={ofertasConPropiedad}
+          enlaceTmdb={enlaceTmdb}
+          cargando={cargandoDisponibilidad}
+          error={errorDisponibilidad}
+          onReintentar={reintentarDisponibilidad}
+          distinguirPropias={distinguirPropias}
+          nombreTitulo={titulo.nombre}
         />
 
-        <div className="flex flex-col gap-6">
-          <div className="space-y-3">
-            <Chip>{ETIQUETAS_TIPO_TITULO_SINGULAR[titulo.tipo] ?? 'Título'}</Chip>
-            <div className="flex items-start gap-3">
-              <PageHeader titulo={nombre} size="hero" />
-              <BotonWatchlist
-                agregado={agregado}
-                estadoCargado={estadoWatchlistCargado}
-                cargando={cargandoWatchlist}
-                actualizando={actualizandoWatchlist}
-                onAlternar={alternarWatchlist}
-              />
-            </div>
-            {user && errorWatchlist && (
-              <Alert onRetry={reintentarWatchlist}>
-                {errorWatchlist}
-                {estadoWatchlistCargado &&
-                  ` Estado guardado: ${agregado ? 'está en tu watchlist.' : 'no está en tu watchlist.'}`}
-              </Alert>
-            )}
-          </div>
-
-          <DatosDetalle anio={titulo.anio} puntuacion={titulo.puntuacion} />
-
-          <div className="space-y-2">
-            <SectionTitle>Sinopsis</SectionTitle>
-            <p className="max-w-3xl leading-7 text-muted">
-              {titulo.sinopsis ?? 'Sinopsis no disponible'}
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <SectionTitle id="seccion-disponibilidad">Plataformas disponibles</SectionTitle>
-              {!regionLoading && region && (
-                <span aria-label={`Región de disponibilidad: ${region}`}>
-                  <Chip>{region}</Chip>
-                </span>
-              )}
-            </div>
-
-            {distinguirPropias && ofertasConPropiedad.length > 0 && <LeyendaDisponibilidad />}
-
-            {regionLoading && (
-              <p role="status" aria-live="polite" className="text-sm text-muted">
-                Detectando región...
-              </p>
-            )}
-
-            {!regionLoading && source === REGION_SOURCE.DEFAULT && (
-              <p className="text-sm text-muted">
-                No pudimos detectar tu región. Mostramos la región predeterminada {region}.
-              </p>
-            )}
-
-            {!regionLoading && cargandoDisponibilidad && (
-              <p role="status" aria-live="polite" className="text-sm text-muted">
-                Consultando disponibilidad...
-              </p>
-            )}
-
-            {!cargandoDisponibilidad && errorDisponibilidad && (
-              <Alert onRetry={reintentarDisponibilidad}>{errorDisponibilidad}</Alert>
-            )}
-
-            {!cargandoDisponibilidad &&
-              !errorDisponibilidad &&
-              ofertasConPropiedad.length === 0 && (
-                <Card tone="inset" padding="sm" className="text-sm text-muted">
-                  No encontramos disponibilidad en plataformas de streaming para tu región.
-                </Card>
-              )}
-
-            {!cargandoDisponibilidad && !errorDisponibilidad && ofertasConPropiedad.length > 0 && (
-              <ListaOfertas
-                ofertas={ofertasConPropiedad}
-                nombreTitulo={titulo.nombre}
-                etiquetaLista="Plataformas disponibles"
-                regionConIdiomas={CODIGOS_REGION_SOPORTADOS.includes(region)}
-              />
-            )}
-
-            {!regionLoading && (
-              <ComparadorRegiones
-                tipo={tipo}
-                tmdbId={tmdbId}
-                regionActual={region}
-                ofertasRegionActual={cargandoDisponibilidad || errorDisponibilidad ? null : ofertas}
-                nombreTitulo={titulo.nombre}
-              />
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <AttributionDisponibilidad />
-              {!cargandoDisponibilidad && !errorDisponibilidad && enlaceTmdb && (
-                <ExternalLink
-                  href={enlaceTmdb}
-                  className={`${LINK_CLASS_NAME} inline-flex items-center gap-1 rounded-sm text-xs`}
-                >
-                  Ver disponibilidad en TMDB
-                  <ArrowUpRightIcon className="size-3.5" />
-                </ExternalLink>
-              )}
-            </div>
-          </div>
+        <div>
+          {disponibilidadLista && ofertasConPropiedad.length > 0 && (
+            <IdiomasDisponibles
+              ofertas={ofertasConPropiedad}
+              regionConIdiomas={CODIGOS_REGION_SOPORTADOS.includes(region)}
+            />
+          )}
+          {!regionLoading && (
+            <ComparadorRegiones
+              tipo={tipo}
+              tmdbId={tmdbId}
+              regionActual={region}
+              ofertasRegionActual={disponibilidadLista ? ofertas : null}
+              nombreTitulo={titulo.nombre}
+            />
+          )}
+          <RepartoEquipo equipo={titulo.equipo ?? []} reparto={titulo.reparto ?? []} />
+          <TitulosSimilares tipo={tipo} tmdbId={tmdbId} nombreTitulo={titulo.nombre} />
         </div>
-      </Card>
-    </section>
+      </Container>
+    </>
   );
 }

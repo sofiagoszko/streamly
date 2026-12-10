@@ -13,11 +13,14 @@ import {
   listarTendencias,
   obtenerCreditosCombinados,
   obtenerCreditosPersona,
+  listarRecomendaciones,
   obtenerDetalle,
+  obtenerFicha,
   obtenerOfertas,
   obtenerPersona,
 } from './tmdb.integration.js';
 import { env } from '../config/env.config.js';
+import { TMDB_CONFIG } from '../config/tmdb.config.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -375,6 +378,171 @@ describe('detalle y disponibilidad de TMDB', () => {
       { tmdbProviderId: 8, tipoOferta: 'suscripcion', logoPath: '/netflix.jpg' },
     ]);
     expect(segunda).toEqual(primera);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ficha y recomendaciones de TMDB', () => {
+  const peliculaConCreditos = {
+    id: 20,
+    title: 'Dune',
+    overview: 'En un futuro lejano...',
+    release_date: '2021-10-22',
+    poster_path: '/dune.jpg',
+    vote_average: 8.1,
+    runtime: 155,
+    genres: [
+      { id: 878, name: 'Ciencia ficción' },
+      { id: 12, name: 'Aventura' },
+    ],
+    production_countries: [{ iso_3166_1: 'US' }, { iso_3166_1: 'CA' }, { iso_3166_1: 'xx' }],
+    release_dates: {
+      results: [
+        { iso_3166_1: 'US', release_dates: [{ certification: 'PG-13' }] },
+        { iso_3166_1: 'AR', release_dates: [{ certification: '' }, { certification: '13' }] },
+      ],
+    },
+    credits: {
+      cast: [
+        { id: 1, name: 'Timothée Chalamet', character: 'Paul Atreides' },
+        { id: 2, name: 'Zendaya', character: '' },
+        { id: null, name: 'Sin id', character: 'X' },
+      ],
+      crew: [
+        { id: 10, name: 'Denis Villeneuve', job: 'Director' },
+        { id: 10, name: 'Denis Villeneuve', job: 'Screenplay' },
+        { id: 11, name: 'Hans Zimmer', job: 'Original Music Composer' },
+        { id: 12, name: 'Persona rara', job: 'constructor' },
+      ],
+    },
+  };
+
+  it('normaliza la ficha de una película con un solo request y elige la clasificación de AR', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuestaFetch(peliculaConCreditos));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(obtenerFicha(TIPO_TITULO.PELICULA, 20)).resolves.toEqual({
+      tmdbId: 20,
+      tipo: 'pelicula',
+      nombre: 'Dune',
+      sinopsis: 'En un futuro lejano...',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/dune.jpg',
+      anio: 2021,
+      puntuacion: 8.1,
+      generosTmdb: [878, 12],
+      generos: ['Ciencia ficción', 'Aventura'],
+      paises: ['US', 'CA'],
+      duracionMinutos: 155,
+      temporadas: null,
+      episodios: null,
+      clasificacion: '13',
+      equipo: [{ id: 10, nombre: 'Denis Villeneuve', funciones: ['direccion', 'guion'] }],
+      reparto: [
+        { id: 1, nombre: 'Timothée Chalamet', personaje: 'Paul Atreides' },
+        { id: 2, nombre: 'Zendaya', personaje: null },
+      ],
+    });
+
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/3/movie/20');
+    expect(url.searchParams.get('append_to_response')).toBe('credits,release_dates');
+  });
+
+  it('deja en la caché del detalle lo que consultó para la ficha', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuestaFetch({ ...peliculaConCreditos, id: 21 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await obtenerFicha(TIPO_TITULO.PELICULA, 21);
+    await expect(obtenerDetalle(TIPO_TITULO.PELICULA, 21)).resolves.toMatchObject({
+      nombre: 'Dune',
+      generosTmdb: [878, 12],
+    });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('normaliza la ficha de una serie con creadores, duración por episodio y clasificación de US si falta AR', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      respuestaFetch({
+        id: 22,
+        name: 'Marea alta',
+        first_air_date: '2024-03-01',
+        episode_run_time: [],
+        last_episode_to_air: { runtime: 52 },
+        number_of_seasons: 3,
+        number_of_episodes: 24,
+        origin_country: ['AR'],
+        genres: [{ id: 18, name: 'Drama' }],
+        created_by: [{ id: 40, name: 'Lucía Ferraro' }],
+        content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-14' }] },
+        aggregate_credits: {
+          cast: [{ id: 41, name: 'Actriz', roles: [{ character: 'Marina' }] }],
+          crew: [{ id: 40, name: 'Lucía Ferraro', jobs: [{ job: 'Director' }] }],
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(obtenerFicha(TIPO_TITULO.SERIE, 22)).resolves.toMatchObject({
+      duracionMinutos: 52,
+      temporadas: 3,
+      episodios: 24,
+      paises: ['AR'],
+      clasificacion: 'TV-14',
+      equipo: [{ id: 40, nombre: 'Lucía Ferraro', funciones: ['creacion', 'direccion'] }],
+      reparto: [{ id: 41, nombre: 'Actriz', personaje: 'Marina' }],
+    });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/3/tv/22');
+    expect(url.searchParams.get('append_to_response')).toBe('aggregate_credits,content_ratings');
+  });
+
+  it('deja la ficha sin clasificación ni créditos cuando TMDB no los tiene', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuestaFetch({ id: 23, title: 'Corto' })));
+
+    await expect(obtenerFicha(TIPO_TITULO.PELICULA, 23)).resolves.toMatchObject({
+      generos: [],
+      paises: [],
+      duracionMinutos: null,
+      clasificacion: null,
+      equipo: [],
+      reparto: [],
+    });
+  });
+
+  it('convierte un 404 de la ficha en un recurso no encontrado', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+
+    await expect(obtenerFicha(TIPO_TITULO.PELICULA, 24)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('lista las recomendaciones sin contenido adulto, recortadas y con caché', async () => {
+    const resultados = Array.from({ length: TMDB_CONFIG.MAX_TITULOS_SIMILARES + 2 }, (_, i) => ({
+      id: 100 + i,
+      title: `Película ${i}`,
+      release_date: '2020-01-01',
+      poster_path: null,
+      vote_average: 7,
+      adult: i === 0,
+    }));
+    const fetchMock = vi.fn().mockResolvedValue(respuestaFetch({ results: resultados }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const recomendaciones = await listarRecomendaciones({ tipo: TIPO_TITULO.PELICULA, tmdbId: 25 });
+    await listarRecomendaciones({ tipo: TIPO_TITULO.PELICULA, tmdbId: 25 });
+
+    expect(recomendaciones).toHaveLength(TMDB_CONFIG.MAX_TITULOS_SIMILARES);
+    expect(recomendaciones[0]).toEqual({
+      tmdbId: 101,
+      tipo: 'pelicula',
+      nombre: 'Película 1',
+      posterUrl: null,
+      anio: 2020,
+      puntuacion: 7,
+    });
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe('/3/movie/25/recommendations');
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

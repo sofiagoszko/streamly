@@ -8,14 +8,7 @@ import { FOCUS_RING_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { rutaDetalle } from '../../app/rutas.js';
 import { ETIQUETAS_TIPO_TITULO_SINGULAR, MAX_LOGOS_POR_CARD } from './busqueda.constants.js';
 import { DatosTitulo } from './DatosTitulo.jsx';
-
-function obtenerEtiquetaEnlace(nombre, plataformas = []) {
-  if (plataformas.length === 0) {
-    return `Ver detalle de ${nombre}`;
-  }
-  const nombresPlataformas = plataformas.map((plataforma) => plataforma.nombre).join(', ');
-  return `Ver detalle de ${nombre}, disponible en ${nombresPlataformas}`;
-}
+import { obtenerEtiquetaEnlace } from './etiquetaEnlaceTitulo.js';
 
 export function ResultadoCard({ resultado, contenidoAdicional }) {
   const plataformas = resultado.plataformas ?? [];

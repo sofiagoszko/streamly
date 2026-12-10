@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useMatches } from 'react-router';
 import { useSession } from '../contexts/session/SessionContext.js';
 import { useRegion } from '../contexts/region/RegionContext.js';
 import { getRegionLabel } from '../contexts/region/regionLabel.js';
 import { Chip } from '../components/ui/Chip.jsx';
+import { CONTAINER_CLASS_NAME } from '../components/ui/Container.jsx';
 import { LogoInicio } from '../components/ui/LogoInicio.jsx';
 import { ThemeToggle } from '../components/ui/ThemeToggle.jsx';
 import { Attribution } from '../components/ui/Attribution.jsx';
@@ -18,7 +19,7 @@ const NAV_GAP_CLASS_NAME = 'gap-3 sm:gap-5';
 
 const ENLACES = [
   { to: RUTAS.ANIMO, label: 'Según tu ánimo', publico: true },
-  { to: RUTAS.WATCHLIST, label: 'Mi watchlist', sinSesion: true },
+  { to: RUTAS.WATCHLIST, label: 'Mi watchlist' },
   { to: RUTAS.MIS_PLATAFORMAS, label: 'Mis plataformas' },
   { to: RUTAS.PERFIL, label: 'Perfil' },
   { to: RUTAS.ADMIN, label: 'Administración', soloAdmin: true },
@@ -27,10 +28,8 @@ const ENLACES = [
 function Enlaces({ onNavigate, publicos = false }) {
   const { user } = useSession();
   const enlaces = ENLACES.filter(
-    ({ soloAdmin, publico = false, sinSesion = false }) =>
-      publico === publicos &&
-      (publico || sinSesion || Boolean(user)) &&
-      (!soloAdmin || user?.esAdmin),
+    ({ soloAdmin, publico = false }) =>
+      publico === publicos && (publico || Boolean(user)) && (!soloAdmin || user?.esAdmin),
   );
 
   return enlaces.map(({ to, label }) => (
@@ -90,6 +89,7 @@ export function MainLayout() {
   const { region, source, loading: regionLoading } = useRegion();
   const { user } = useSession();
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const anchoCompleto = useMatches().some(({ handle }) => handle?.anchoCompleto);
 
   const cerrarMenu = () => setMenuAbierto(false);
 
@@ -112,16 +112,6 @@ export function MainLayout() {
             >
               <Enlaces />
             </nav>
-          )}
-          {!user && (
-            <Link
-              to={RUTAS.WATCHLIST}
-              aria-label="Mi watchlist"
-              title="Mi watchlist"
-              className={`hidden min-h-11 shrink-0 items-center rounded-sm text-sm whitespace-nowrap text-muted transition-colors duration-150 hover:text-foreground md:inline-flex ${FOCUS_RING_CLASS_NAME}`}
-            >
-              Mi watchlist
-            </Link>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
             {!regionLoading && (
@@ -158,7 +148,9 @@ export function MainLayout() {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main
+        className={anchoCompleto ? 'w-full flex-1 pb-8' : `${CONTAINER_CLASS_NAME} flex-1 py-8`}
+      >
         <Outlet />
       </main>
 

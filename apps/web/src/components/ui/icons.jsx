@@ -15,6 +15,7 @@ import {
   Globe,
   Key,
   Languages,
+  Layers,
   LoaderCircle,
   Lock,
   Mail,
@@ -86,3 +87,4 @@ export const StarIcon = createIcon(Star);
 export const ChartIcon = createIcon(ChartNoAxesColumn);
 export const UsersIcon = createIcon(Users);
 export const TvIcon = createIcon(Tv);
+export const LayersIcon = createIcon(Layers);

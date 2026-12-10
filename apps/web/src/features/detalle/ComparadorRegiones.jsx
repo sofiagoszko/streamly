@@ -6,7 +6,7 @@ import { Alert } from '../../components/ui/Alert.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { SeccionPlegable } from '../../components/ui/SeccionPlegable.jsx';
-import { CheckIcon, GlobeIcon } from '../../components/ui/icons.jsx';
+import { CheckIcon } from '../../components/ui/icons.jsx';
 import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { useSession } from '../../contexts/session/SessionContext.js';
 import { contarRegionesConPropias } from './comparacion.js';
@@ -36,7 +36,7 @@ export function ComparadorRegiones({
 
   if (!user) {
     return (
-      <Card tone="inset" padding="sm" className="text-sm">
+      <Card tone="inset" padding="sm" className="mb-4 text-sm">
         <span className="text-muted">
           Iniciá sesión para comparar la disponibilidad en otras regiones.{' '}
         </span>
@@ -91,8 +91,8 @@ export function ComparadorRegiones({
     <SeccionPlegable
       titulo="Comparar regiones"
       resumen={`Mirá en qué otros países está disponible · hasta ${MAX_REGIONES_COMPARACION}`}
-      nivelTitulo="h3"
-      icono={GlobeIcon}
+      nivelTitulo="h2"
+      variante="divisor"
       plegableEnEscritorio
     >
       <div className="space-y-4">

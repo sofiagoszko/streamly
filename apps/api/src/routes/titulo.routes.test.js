@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app.js';
+import * as mdblistIntegration from '../integrations/mdblist.integration.js';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import * as streamingAvailabilityIntegration from '../integrations/streamingAvailability.integration.js';
 import * as disponibilidadRepository from '../repositories/disponibilidad.repository.js';
@@ -10,6 +11,7 @@ import * as sincronizacionRepository from '../repositories/sincronizacion.reposi
 import * as tituloRepository from '../repositories/titulo.repository.js';
 import * as authRepository from '../repositories/auth.repository.js';
 import { CANTIDAD_POSTERS_DESTACADOS } from '@buscador/shared/constants';
+import { MDBLIST_CONFIG } from '../config/mdblist.config.js';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import { ExternalServiceError, NotFoundError } from '../errors/index.js';
 import { USUARIO } from '../test/fixtures.js';
@@ -18,8 +20,14 @@ vi.mock('../repositories/auth.repository.js');
 
 vi.mock('../integrations/tmdb.integration.js', () => ({
   obtenerDetalle: vi.fn(),
+  obtenerFicha: vi.fn(),
+  listarRecomendaciones: vi.fn(),
   obtenerOfertas: vi.fn(),
   listarTendencias: vi.fn(),
+}));
+
+vi.mock('../integrations/mdblist.integration.js', () => ({
+  obtenerPuntuaciones: vi.fn(),
 }));
 
 vi.mock('../repositories/plataforma.repository.js', () => ({
@@ -72,6 +80,30 @@ const detalleSerie = {
   generosTmdb: null,
 };
 
+const fichaPelicula = {
+  ...detallePelicula,
+  generos: ['Ciencia ficción', 'Aventura'],
+  paises: ['US'],
+  duracionMinutos: 155,
+  temporadas: null,
+  episodios: null,
+  clasificacion: '13',
+  equipo: [{ id: 10, nombre: 'Denis Villeneuve', funciones: ['direccion', 'guion'] }],
+  reparto: [{ id: 20, nombre: 'Timothée Chalamet', personaje: 'Paul Atreides' }],
+};
+
+const fichaSerie = {
+  ...detalleSerie,
+  generos: ['Comedia'],
+  paises: ['US'],
+  duracionMinutos: 22,
+  temporadas: 9,
+  episodios: 201,
+  clasificacion: null,
+  equipo: [{ id: 30, nombre: 'Greg Daniels', funciones: ['creacion'] }],
+  reparto: [],
+};
+
 const plataformasActivas = [
   {
     id: 1,
@@ -117,6 +149,10 @@ beforeEach(() => {
   tmdbIntegration.obtenerDetalle.mockImplementation((tipo) =>
     Promise.resolve(tipo === 'pelicula' ? detallePelicula : detalleSerie),
   );
+  tmdbIntegration.obtenerFicha.mockImplementation((tipo) =>
+    Promise.resolve(tipo === 'pelicula' ? fichaPelicula : fichaSerie),
+  );
+  tmdbIntegration.listarRecomendaciones.mockResolvedValue([]);
   tmdbIntegration.obtenerOfertas.mockResolvedValue(ofertasTmdb);
   plataformaRepository.listarActivas.mockResolvedValue(plataformasActivas);
   streamingAvailabilityIntegration.obtenerDeepLinks.mockResolvedValue([]);
@@ -219,20 +255,29 @@ describe('GET /api/titulos/destacados', () => {
 });
 
 describe('GET /api/titulos/:tipo/:tmdbId', () => {
-  it('devuelve el detalle de una película', async () => {
+  it('devuelve la ficha completa de una película', async () => {
     const response = await request(createApp()).get('/api/titulos/pelicula/1');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ data: detallePelicula });
-    expect(tmdbIntegration.obtenerDetalle).toHaveBeenCalledWith('pelicula', 1);
+    expect(response.body).toEqual({ data: fichaPelicula });
+    expect(tmdbIntegration.obtenerFicha).toHaveBeenCalledWith('pelicula', 1);
   });
 
-  it('devuelve el detalle de una serie', async () => {
+  it('devuelve la ficha completa de una serie', async () => {
     const response = await request(createApp()).get('/api/titulos/serie/2');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ data: detalleSerie });
-    expect(tmdbIntegration.obtenerDetalle).toHaveBeenCalledWith('serie', 2);
+    expect(response.body).toEqual({ data: fichaSerie });
+    expect(tmdbIntegration.obtenerFicha).toHaveBeenCalledWith('serie', 2);
+  });
+
+  it('no envía campos internos que no están en el esquema de la ficha', async () => {
+    tmdbIntegration.obtenerFicha.mockResolvedValueOnce({ ...fichaPelicula, apiKey: 'secreta' });
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/1');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).not.toHaveProperty('apiKey');
   });
 
   it('responde 400 cuando los parámetros no son válidos', async () => {
@@ -246,7 +291,7 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
         expect.objectContaining({ field: 'tmdbId' }),
       ]),
     );
-    expect(tmdbIntegration.obtenerDetalle).not.toHaveBeenCalled();
+    expect(tmdbIntegration.obtenerFicha).not.toHaveBeenCalled();
   });
 
   it('responde 400 cuando el identificador no es un entero positivo', async () => {
@@ -254,12 +299,12 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION');
-    expect(tmdbIntegration.obtenerDetalle).not.toHaveBeenCalled();
+    expect(tmdbIntegration.obtenerFicha).not.toHaveBeenCalled();
   });
 
   it('responde 502 cuando TMDB falla', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    tmdbIntegration.obtenerDetalle.mockRejectedValueOnce(
+    tmdbIntegration.obtenerFicha.mockRejectedValueOnce(
       new ExternalServiceError('TMDB', new Error('sin conexión')),
     );
 
@@ -277,7 +322,7 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
   });
 
   it('responde 404 cuando TMDB no encuentra el título', async () => {
-    tmdbIntegration.obtenerDetalle.mockRejectedValueOnce(
+    tmdbIntegration.obtenerFicha.mockRejectedValueOnce(
       new NotFoundError('No se encontró el título solicitado'),
     );
 
@@ -294,7 +339,7 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
 
   it('responde 502 cuando TMDB devuelve una estructura inválida', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    tmdbIntegration.obtenerDetalle.mockResolvedValueOnce({ id: 1 });
+    tmdbIntegration.obtenerFicha.mockResolvedValueOnce({ id: 1 });
 
     const response = await request(createApp()).get('/api/titulos/pelicula/1');
 
@@ -318,6 +363,116 @@ describe('GET /api/titulos/:tipo/:tmdbId', () => {
 
     expect(response.status).toBe(429);
     expect(response.body.error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('GET /api/titulos/:tipo/:tmdbId/puntuaciones', () => {
+  it('responde sin puntuaciones externas y sin consultar MDBList cuando falta la clave', async () => {
+    const response = await request(createApp()).get('/api/titulos/pelicula/1/puntuaciones');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: { puntuaciones: null } });
+    expect(mdblistIntegration.obtenerPuntuaciones).not.toHaveBeenCalled();
+  });
+
+  it('responde 404 sin consultar MDBList cuando el título no existe en TMDB', async () => {
+    tmdbIntegration.obtenerFicha.mockRejectedValueOnce(
+      new NotFoundError('No se encontró el título solicitado'),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/999/puntuaciones');
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('NOT_FOUND');
+    expect(mdblistIntegration.obtenerPuntuaciones).not.toHaveBeenCalled();
+  });
+
+  it('responde 400 cuando los parámetros no son válidos', async () => {
+    const response = await request(createApp()).get('/api/titulos/documental/x/puntuaciones');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION');
+    expect(tmdbIntegration.obtenerFicha).not.toHaveBeenCalled();
+  });
+
+  it('responde 429 cuando una IP supera el límite de consultas de puntuaciones', async () => {
+    const app = createApp();
+    let response;
+    for (
+      let intento = 0;
+      intento <= MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES.maxRequests;
+      intento += 1
+    ) {
+      response = await request(app).get(`/api/titulos/pelicula/${intento + 100}/puntuaciones`);
+    }
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('GET /api/titulos/:tipo/:tmdbId/similares', () => {
+  const similar = {
+    tmdbId: 5,
+    tipo: 'pelicula',
+    nombre: 'Interstellar',
+    anio: 2014,
+    posterUrl: 'https://image.tmdb.org/t/p/w500/interstellar.jpg',
+    puntuacion: 8.4,
+  };
+
+  it('devuelve los similares con las plataformas de suscripción de la región pedida', async () => {
+    tmdbIntegration.listarRecomendaciones.mockResolvedValue([similar]);
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/1/similares?region=AR');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([
+      {
+        ...similar,
+        plataformas: [
+          { id: 1, tmdbProviderId: 8, nombre: 'Netflix', logoPath: '/netflix.jpg' },
+          { id: 2, tmdbProviderId: 119, nombre: 'Amazon Prime Video', logoPath: '/prime.jpg' },
+        ],
+      },
+    ]);
+    expect(tmdbIntegration.listarRecomendaciones).toHaveBeenCalledWith({
+      tipo: 'pelicula',
+      tmdbId: 1,
+    });
+  });
+
+  it('devuelve el similar sin plataformas si falla la consulta de sus ofertas', async () => {
+    tmdbIntegration.listarRecomendaciones.mockResolvedValue([similar]);
+    tmdbIntegration.obtenerOfertas.mockRejectedValue(
+      new ExternalServiceError('TMDB', new Error('sin conexión')),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/1/similares');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([{ ...similar, plataformas: [] }]);
+  });
+
+  it('responde 400 si el código de región no es válido', async () => {
+    const response = await request(createApp()).get(
+      '/api/titulos/pelicula/1/similares?region=argentina',
+    );
+
+    expect(response.status).toBe(400);
+    expect(tmdbIntegration.listarRecomendaciones).not.toHaveBeenCalled();
+  });
+
+  it('responde 502 cuando TMDB devuelve una estructura inválida', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    tmdbIntegration.listarRecomendaciones.mockResolvedValue({ results: 'no es una lista' });
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/1/similares');
+
+    expect(response.status).toBe(502);
+    expect(response.body.error.code).toBe('EXTERNAL_SERVICE');
+
+    consoleError.mockRestore();
   });
 });
 

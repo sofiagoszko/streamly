@@ -11,7 +11,7 @@ export function useDetalleTitulo({ tipo, tmdbId } = {}) {
     ({ signal }) => obtenerDetalleTitulo({ tipo, tmdbId, signal }),
     [tipo, tmdbId],
   );
-  const { datos, isLoading, error, codigoError } = useRemoteData({
+  const { datos, isLoading, error, codigoError, reintentar } = useRemoteData({
     clave: tieneParametros ? `${tipo}/${tmdbId}` : null,
     habilitado: tieneParametros,
     solicitar,
@@ -23,5 +23,6 @@ export function useDetalleTitulo({ tipo, tmdbId } = {}) {
     isLoading,
     error: tieneParametros ? error || null : MENSAJE_SIN_PARAMETROS,
     errorCode: codigoError,
+    reintentar,
   };
 }

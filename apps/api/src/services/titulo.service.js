@@ -11,14 +11,47 @@ import {
   comparacionDisponibilidadSchema,
   disponibilidadSchema,
 } from '../models/disponibilidad.model.js';
-import { tendenciasSchema, tituloSchema } from '../models/titulo.model.js';
+import {
+  fichaTituloSchema,
+  recomendacionesSchema,
+  tendenciasSchema,
+  titulosSimilaresSchema,
+  tituloSchema,
+} from '../models/titulo.model.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 import * as deepLinkService from './deepLink.service.js';
 import * as plataformaService from './plataforma.service.js';
+import * as usuarioPlataformaService from './usuarioPlataforma.service.js';
 
 export async function obtenerDetalleTitulo({ tipo, tmdbId }) {
   const respuesta = await tmdbIntegration.obtenerDetalle(tipo, tmdbId);
   return validateExternalResponse(tituloSchema, respuesta);
+}
+
+export async function obtenerFichaTitulo({ tipo, tmdbId }) {
+  const respuesta = await tmdbIntegration.obtenerFicha(tipo, tmdbId);
+  return validateExternalResponse(fichaTituloSchema, respuesta);
+}
+
+export async function listarTitulosSimilares({ tipo, tmdbId, region = env.DEFAULT_REGION }) {
+  const [recomendaciones, plataformasActivas] = await Promise.all([
+    tmdbIntegration.listarRecomendaciones({ tipo, tmdbId }),
+    plataformaRepository.listarActivas(),
+  ]);
+  const titulos = validateExternalResponse(recomendacionesSchema, recomendaciones);
+  const disponibilidades = await usuarioPlataformaService.obtenerPlataformasDelUsuarioPorTitulo({
+    titulos,
+    region: String(region).toUpperCase(),
+    plataformas: plataformasActivas,
+  });
+
+  return validateExternalResponse(
+    titulosSimilaresSchema,
+    titulos.map((titulo, indice) => ({
+      ...titulo,
+      plataformas: disponibilidades[indice].plataformas,
+    })),
+  );
 }
 
 function intercalar(listas) {

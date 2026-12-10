@@ -15,6 +15,13 @@ describe('env.config', () => {
     expect(result.data.NODE_CRON_RUN).toBe('false');
   });
 
+  it('permite levantar la API sin MDBLIST_API_KEY y la acepta cuando está', () => {
+    expect(envSchema.safeParse(REQUIRED_ENV).data.MDBLIST_API_KEY).toBeUndefined();
+    expect(
+      envSchema.safeParse({ ...REQUIRED_ENV, MDBLIST_API_KEY: 'clave' }).data.MDBLIST_API_KEY,
+    ).toBe('clave');
+  });
+
   it.each(['yes', '1', ''])('rechaza NODE_CRON_RUN=%s', (value) => {
     const result = envSchema.safeParse({ ...REQUIRED_ENV, NODE_CRON_RUN: value });
 

@@ -33,6 +33,39 @@ describe('fetchJson', () => {
     expect(error.cause.status).toBe(503);
   });
 
+  it('guarda en la causa los segundos de Retry-After cuando el servicio los envía', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '30' }),
+      }),
+    );
+
+    const error = await fetchJson(URL_PRUEBA, OPCIONES).catch((e) => e);
+
+    expect(error.cause.retryAfterSeconds).toBe(30);
+  });
+
+  it.each(['', 'Wed, 21 Oct 2026 07:28:00 GMT', '-5'])(
+    'ignora un Retry-After que no son segundos positivos (%s)',
+    async (valor) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 429,
+          headers: new Headers({ 'Retry-After': valor }),
+        }),
+      );
+
+      const error = await fetchJson(URL_PRUEBA, OPCIONES).catch((e) => e);
+
+      expect(error.cause.retryAfterSeconds).toBeUndefined();
+    },
+  );
+
   it('no incluye la query (que puede tener claves) en el mensaje de la causa', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
 

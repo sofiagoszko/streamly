@@ -4,36 +4,56 @@ import { IconBadge } from './IconBadge.jsx';
 import { FOCUS_RING_CLASS_NAME } from './focusRing.js';
 import { CARD_CLASS_NAME } from './surface.js';
 
+const VARIANTES = {
+  tarjeta: {
+    seccion: '',
+    boton: `px-4.5 py-4 ${CARD_CLASS_NAME}`,
+    contenidoAbierto: 'mt-3',
+  },
+  divisor: {
+    seccion: 'border-t border-border',
+    boton: 'rounded-sm py-5',
+    contenidoAbierto: 'pb-6',
+  },
+};
+
+function claseTitulo(variante, icono) {
+  if (variante === 'divisor') {
+    return 'text-xl font-bold sm:text-2xl';
+  }
+  return icono ? 'font-sans text-base font-semibold' : 'text-xl font-bold';
+}
+
 export function SeccionPlegable({
   titulo,
   resumen,
   descripcion,
   nivelTitulo: NivelTitulo = 'h2',
   plegableEnEscritorio = false,
+  cargaDiferida = false,
+  variante = 'tarjeta',
   icono,
   className = '',
   children,
 }) {
   const [abierta, setAbierta] = useState(false);
   const contenidoId = useId();
+  const montarContenido = !cargaDiferida || abierta || !plegableEnEscritorio;
+  const estilos = VARIANTES[variante];
 
   return (
-    <section className={className}>
+    <section className={`${estilos.seccion} ${className}`}>
       <NivelTitulo className={plegableEnEscritorio ? undefined : 'lg:hidden'}>
         <button
           type="button"
           aria-expanded={abierta}
           aria-controls={contenidoId}
           onClick={() => setAbierta((actual) => !actual)}
-          className={`flex w-full cursor-pointer items-center gap-3 px-4.5 py-4 text-left ${CARD_CLASS_NAME} ${FOCUS_RING_CLASS_NAME}`}
+          className={`flex w-full cursor-pointer items-center gap-3 text-left ${estilos.boton} ${FOCUS_RING_CLASS_NAME}`}
         >
           {icono && <IconBadge icon={icono} size="sm" />}
           <span className="flex-1">
-            <span
-              className={`block ${icono ? 'font-sans text-base font-semibold' : 'text-xl font-bold'}`}
-            >
-              {titulo}
-            </span>
+            <span className={`block ${claseTitulo(variante, icono)}`}>{titulo}</span>
             <span className="block font-sans text-sm text-muted">{resumen}</span>
           </span>
           <ChevronDownIcon
@@ -51,9 +71,9 @@ export function SeccionPlegable({
 
       <div
         id={contenidoId}
-        className={`${abierta ? 'mt-3' : 'hidden'}${plegableEnEscritorio ? '' : ' lg:mt-4 lg:block'}`}
+        className={`${abierta ? estilos.contenidoAbierto : 'hidden'}${plegableEnEscritorio ? '' : ' lg:mt-4 lg:block'}`}
       >
-        {children}
+        {montarContenido && children}
       </div>
     </section>
   );

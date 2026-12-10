@@ -1,14 +1,8 @@
 import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
 import { ETIQUETAS_OFERTA } from './detalle.constants.js';
-import { IdiomasDisponibles } from './IdiomasDisponibles.jsx';
 import { ListaPlataformasOferta } from './ListaPlataformasOferta.jsx';
 
-export function ListaOfertas({
-  ofertas,
-  nombreTitulo,
-  etiquetaLista = 'Plataformas disponibles',
-  regionConIdiomas = true,
-}) {
+export function ListaOfertas({ ofertas, nombreTitulo, etiquetaLista = 'Plataformas disponibles' }) {
   return (
     <div className="space-y-4">
       {ofertas.map(({ tipoOferta, plataformas }) => {
@@ -27,7 +21,6 @@ export function ListaOfertas({
           </section>
         );
       })}
-      <IdiomasDisponibles ofertas={ofertas} regionConIdiomas={regionConIdiomas} />
     </div>
   );
 }

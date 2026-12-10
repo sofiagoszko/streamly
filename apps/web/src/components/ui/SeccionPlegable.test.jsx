@@ -32,4 +32,43 @@ describe('SeccionPlegable', () => {
     fireEvent.click(boton);
     expect(boton).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('con la variante divisor muestra el título y el resumen y sigue siendo plegable', () => {
+    render(
+      <SeccionPlegable
+        titulo="Reparto y equipo"
+        resumen="Dirección y reparto principal"
+        variante="divisor"
+        plegableEnEscritorio
+      >
+        <p>Contenido</p>
+      </SeccionPlegable>,
+    );
+
+    const boton = screen.getByRole('button', { name: /Reparto y equipo/ });
+    expect(boton).toHaveTextContent('Dirección y reparto principal');
+
+    fireEvent.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Contenido')).toBeVisible();
+  });
+
+  it('con carga diferida monta el contenido recién al abrir la sección', () => {
+    render(
+      <SeccionPlegable
+        titulo="Títulos similares"
+        resumen="Resumen"
+        plegableEnEscritorio
+        cargaDiferida
+      >
+        <p>Contenido diferido</p>
+      </SeccionPlegable>,
+    );
+
+    expect(screen.queryByText('Contenido diferido')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Títulos similares/ }));
+
+    expect(screen.getByText('Contenido diferido')).toBeInTheDocument();
+  });
 });
