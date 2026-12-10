@@ -5,12 +5,14 @@ import { listarTitulosSimilares } from './detalle.api.js';
 const MENSAJE_ERROR = 'No se pudieron cargar los títulos similares.';
 
 function normalizarSimilares(data) {
-  return Array.isArray(data)
-    ? data.map((titulo) => ({
-        ...titulo,
-        plataformas: Array.isArray(titulo?.plataformas) ? titulo.plataformas : [],
-      }))
-    : [];
+  const titulos = Array.isArray(data?.titulos) ? data.titulos : [];
+  return {
+    titulos: titulos.map((titulo) => ({
+      ...titulo,
+      plataformas: Array.isArray(titulo?.plataformas) ? titulo.plataformas : [],
+    })),
+    verificacionIncompleta: data?.verificacionIncompleta === true,
+  };
 }
 
 export function useTitulosSimilares({ tipo, tmdbId, region, regionLoading = false }) {
@@ -29,7 +31,8 @@ export function useTitulosSimilares({ tipo, tmdbId, region, regionLoading = fals
   });
 
   return {
-    similares: datos ?? [],
+    similares: datos?.titulos ?? [],
+    verificacionIncompleta: datos?.verificacionIncompleta ?? false,
     isLoading: tieneParametros && (!regionResuelta || isLoading),
     error: error || null,
     reintentar,

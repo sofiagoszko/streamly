@@ -37,9 +37,15 @@ export function SeccionPlegable({
   children,
 }) {
   const [abierta, setAbierta] = useState(false);
+  const [yaAbierta, setYaAbierta] = useState(false);
   const contenidoId = useId();
-  const montarContenido = !cargaDiferida || abierta || !plegableEnEscritorio;
+  const montarContenido = !cargaDiferida || yaAbierta || !plegableEnEscritorio;
   const estilos = VARIANTES[variante];
+
+  function alternar() {
+    setAbierta((actual) => !actual);
+    setYaAbierta(true);
+  }
 
   return (
     <section className={`${estilos.seccion} ${className}`}>
@@ -48,7 +54,7 @@ export function SeccionPlegable({
           type="button"
           aria-expanded={abierta}
           aria-controls={contenidoId}
-          onClick={() => setAbierta((actual) => !actual)}
+          onClick={alternar}
           className={`flex w-full cursor-pointer items-center gap-3 text-left ${estilos.boton} ${FOCUS_RING_CLASS_NAME}`}
         >
           {icono && <IconBadge icon={icono} size="sm" />}

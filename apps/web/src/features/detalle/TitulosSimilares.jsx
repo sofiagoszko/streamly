@@ -7,7 +7,7 @@ import { TextButton } from '../../components/ui/TextButton.jsx';
 import { ChevronDownIcon } from '../../components/ui/icons.jsx';
 import { useRegion } from '../../contexts/region/RegionContext.js';
 import { useCollapsibleList } from '../../hooks/useCollapsibleList.js';
-import { SIMILARES_VISIBLES } from './detalle.constants.js';
+import { MENSAJE_VERIFICACION_INCOMPLETA, SIMILARES_VISIBLES } from './detalle.constants.js';
 import { TarjetaTituloSimilar } from './TarjetaTituloSimilar.jsx';
 import { useDistincionPropias } from './useDistincionPropias.js';
 import { useTitulosSimilares } from './useTitulosSimilares.js';
@@ -30,7 +30,7 @@ function SimilaresCargando() {
 function ListaSimilares({ tipo, tmdbId }) {
   const idLista = useId();
   const { region, loading: regionLoading } = useRegion();
-  const { similares, isLoading, error, reintentar } = useTitulosSimilares({
+  const { similares, verificacionIncompleta, isLoading, error, reintentar } = useTitulosSimilares({
     tipo,
     tmdbId,
     region,
@@ -54,7 +54,12 @@ function ListaSimilares({ tipo, tmdbId }) {
 
   return (
     <div className="space-y-3">
-      <Carousel id={idLista} etiqueta="Títulos similares">
+      {distinguirPropias && verificacionIncompleta && (
+        <Alert tone="info" onRetry={reintentar}>
+          {MENSAJE_VERIFICACION_INCOMPLETA}
+        </Alert>
+      )}
+      <Carousel id={idLista} label="Títulos similares">
         {visibleItems.map((titulo) => (
           <TarjetaTituloSimilar
             key={`${titulo.tipo}-${titulo.tmdbId}`}

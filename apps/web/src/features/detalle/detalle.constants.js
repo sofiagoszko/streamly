@@ -5,6 +5,7 @@ import {
   TIPO_OFERTA,
   TIPO_TITULO,
 } from '@buscador/shared/constants';
+import { ESCALA_PUNTUACION } from '../../utils/formatearPuntuacion.js';
 
 export const RUTA_API_TITULOS = '/titulos';
 
@@ -22,8 +23,18 @@ export const RESPONSABLES_POR_TIPO = Object.freeze({
 export const ETIQUETA_PERSONAJE_DESCONOCIDO = 'Reparto';
 
 export const PRESENTACION_PUNTUACION = Object.freeze({
-  [FUENTE_PUNTUACION.TMDB]: { etiqueta: 'TMDB', nombre: 'TMDB', decimales: 1, sufijo: '/10' },
-  [FUENTE_PUNTUACION.IMDB]: { etiqueta: 'IMDb', nombre: 'IMDb', decimales: 1, sufijo: '/10' },
+  [FUENTE_PUNTUACION.TMDB]: {
+    etiqueta: 'TMDB',
+    nombre: 'TMDB',
+    decimales: 1,
+    sufijo: ESCALA_PUNTUACION,
+  },
+  [FUENTE_PUNTUACION.IMDB]: {
+    etiqueta: 'IMDb',
+    nombre: 'IMDb',
+    decimales: 1,
+    sufijo: ESCALA_PUNTUACION,
+  },
   [FUENTE_PUNTUACION.ROTTEN_TOMATOES]: {
     etiqueta: 'RT',
     nombre: 'Rotten Tomatoes',
@@ -32,12 +43,17 @@ export const PRESENTACION_PUNTUACION = Object.freeze({
   },
 });
 
+export const PROVEEDOR_PUNTUACIONES_EXTERNAS = 'MDBList';
+
 export const FUENTES_PUNTUACION_EXTERNAS = Object.freeze([
   FUENTE_PUNTUACION.IMDB,
   FUENTE_PUNTUACION.ROTTEN_TOMATOES,
 ]);
 
 export const SIMILARES_VISIBLES = 6;
+
+export const MENSAJE_VERIFICACION_INCOMPLETA =
+  'No pudimos verificar las plataformas de algunos títulos.';
 
 export const GRILLA_HERO_CLASS_NAME = 'grid gap-6 md:grid-cols-[minmax(12rem,16rem)_1fr] md:gap-10';
 

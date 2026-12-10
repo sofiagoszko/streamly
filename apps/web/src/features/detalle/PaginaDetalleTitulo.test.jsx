@@ -57,7 +57,7 @@ function configurarFetch(
   data = detallePelicula,
   disponibilidad = respuestaDisponibilidad(),
   regionDetectada = { region: 'AR', source: 'ip' },
-  { puntuaciones = null, similares = [] } = {},
+  { puntuaciones = null, similares = [], verificacionIncompleta = false } = {},
 ) {
   const fetchMock = vi.fn().mockImplementation((url) => {
     const urlStr = url.toString();
@@ -65,7 +65,10 @@ function configurarFetch(
       return Promise.resolve({ ok: true, json: async () => ({ data: { puntuaciones } }) });
     }
     if (urlStr.includes('/similares')) {
-      return Promise.resolve({ ok: true, json: async () => ({ data: similares }) });
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ data: { titulos: similares, verificacionIncompleta } }),
+      });
     }
     if (urlStr.includes('/api/watchlist/')) {
       return Promise.resolve({
@@ -553,6 +556,17 @@ describe('PaginaDetalleTitulo', () => {
       ).toBeInTheDocument();
     });
 
+    it('atribuye a MDBList solo las fuentes que llegaron', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        puntuaciones: [{ fuente: 'imdb', valor: 8.3 }],
+      });
+
+      renderDetalle('/titulos/serie/2');
+
+      expect(await screen.findByText('Puntuaciones de IMDb vía MDBList.')).toBeInTheDocument();
+      expect(screen.queryByText(/Rotten Tomatoes/)).not.toBeInTheDocument();
+    });
+
     it('muestra solo la puntuación de TMDB si no se pudieron consultar las externas', async () => {
       configurarFetch(fichaSerie);
 
@@ -636,6 +650,40 @@ describe('PaginaDetalleTitulo', () => {
       expect(solicitudes(fetchMock, '/similares')).toHaveLength(1);
     });
 
+    it('no vuelve a consultar los similares al cerrar y reabrir la sección', async () => {
+      const fetchMock = configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [similar(5)],
+      });
+
+      renderDetalle('/titulos/serie/2');
+      const boton = await screen.findByRole('button', { name: /Títulos similares/ });
+      fireEvent.click(boton);
+      await screen.findByRole('link', { name: 'Ver detalle de Serie 5' });
+
+      fireEvent.click(boton);
+      fireEvent.click(boton);
+
+      expect(screen.getByRole('link', { name: 'Ver detalle de Serie 5' })).toBeInTheDocument();
+      expect(solicitudes(fetchMock, '/similares')).toHaveLength(1);
+    });
+
+    it('con sesión avisa cuando no se pudieron verificar las plataformas de algunos similares', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [similar(5)],
+        verificacionIncompleta: true,
+      });
+
+      renderDetalle('/titulos/serie/2', undefined, {
+        sesion: CON_SESION,
+        propias: plataformasPropias([1]),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /Títulos similares/ }));
+
+      expect(
+        await screen.findByText('No pudimos verificar las plataformas de algunos títulos.'),
+      ).toBeInTheDocument();
+    });
+
     it('permite reintentar cuando fallan los similares', async () => {
       let fallar = true;
       const fetchMock = configurarFetch(fichaSerie);
@@ -651,7 +699,12 @@ describe('PaginaDetalleTitulo', () => {
               }),
             });
           }
-          return Promise.resolve({ ok: true, json: async () => ({ data: [similar(7)] }) });
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              data: { titulos: [similar(7)], verificacionIncompleta: false },
+            }),
+          });
         }
         return respuestaOriginal(url);
       });

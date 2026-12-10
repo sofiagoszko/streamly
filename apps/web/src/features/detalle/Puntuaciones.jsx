@@ -1,8 +1,10 @@
 import { FUENTE_PUNTUACION } from '@buscador/shared/constants';
 import { Skeleton } from '../../components/ui/Skeleton.jsx';
 import { CircleIcon, StarIcon } from '../../components/ui/icons.jsx';
-import { PRESENTACION_PUNTUACION } from './detalle.constants.js';
+import { formatearValorPuntuacion } from '../../utils/formatearPuntuacion.js';
+import { PRESENTACION_PUNTUACION, PROVEEDOR_PUNTUACIONES_EXTERNAS } from './detalle.constants.js';
 import { EtiquetaFuente } from './EtiquetaFuente.jsx';
+import { unirNombres } from './formatoFicha.js';
 import { usePuntuaciones } from './usePuntuaciones.js';
 
 const ICONO_POR_FUENTE = Object.freeze({
@@ -25,7 +27,7 @@ function Puntuacion({ fuente, valor }) {
         {disponible ? (
           <span className="flex items-baseline gap-1.5 text-lg font-bold text-foreground">
             {ICONO_POR_FUENTE[fuente]}
-            {valor.toFixed(decimales)}
+            {formatearValorPuntuacion(valor, decimales)}
             <span className="font-mono text-xs font-normal text-muted">{sufijo}</span>
           </span>
         ) : (
@@ -38,6 +40,9 @@ function Puntuacion({ fuente, valor }) {
 
 export function Puntuaciones({ tipo, tmdbId, puntuacionTmdb }) {
   const { puntuaciones, isLoading } = usePuntuaciones({ tipo, tmdbId });
+  const fuentesExternas = unirNombres(
+    puntuaciones.map(({ fuente }) => PRESENTACION_PUNTUACION[fuente].nombre),
+  );
 
   return (
     <section aria-label="Puntuaciones" className="space-y-2">
@@ -50,8 +55,10 @@ export function Puntuaciones({ tipo, tmdbId, puntuacionTmdb }) {
         </dl>
         {isLoading && <Skeleton shape="block" className="h-14 w-36" />}
       </div>
-      {puntuaciones.length > 0 && (
-        <p className="text-xs text-muted">Puntuaciones de IMDb y Rotten Tomatoes vía MDBList.</p>
+      {fuentesExternas && (
+        <p className="text-xs text-muted">
+          Puntuaciones de {fuentesExternas} vía {PROVEEDOR_PUNTUACIONES_EXTERNAS}.
+        </p>
       )}
     </section>
   );
