@@ -120,46 +120,58 @@ describe('busqueda.service', () => {
     expect(tmdbIntegration.descubrirTitulos).not.toHaveBeenCalled();
   });
 
-  it('cruza género, actor y director en el servicio de búsqueda', async () => {
-    const candidata = titulo({ tmdbId: 1, generoIds: [18] });
+  it('cruza el género con los títulos donde la persona actuó o dirigió', async () => {
     tmdbIntegration.buscarTitulosPorTexto.mockResolvedValueOnce(
       respuesta([
-        candidata,
+        titulo({ tmdbId: 1 }),
         titulo({ tmdbId: 2, generoIds: [28] }),
-        titulo({ tmdbId: 3, generoIds: [18] }),
+        titulo({ tmdbId: 3 }),
+        titulo({ tmdbId: 4 }),
       ]),
     );
-    tmdbIntegration.obtenerCreditosPersona
-      .mockResolvedValueOnce({
-        cast: [candidata, titulo({ tmdbId: 2, generoIds: [28] }), titulo({ tmdbId: 3 })],
-        crew: [],
-      })
-      .mockResolvedValueOnce({
-        cast: [],
-        crew: [
-          { ...candidata, puesto: 'Director' },
-          { ...titulo({ tmdbId: 3 }), puesto: 'Guionista' },
-        ],
-      });
+    tmdbIntegration.obtenerCreditosPersona.mockResolvedValueOnce({
+      cast: [titulo({ tmdbId: 1 }), titulo({ tmdbId: 2, generoIds: [28] })],
+      crew: [
+        { ...titulo({ tmdbId: 3 }), puesto: 'Director' },
+        { ...titulo({ tmdbId: 4 }), puesto: 'Guionista' },
+      ],
+    });
 
     const resultados = await busquedaService.buscarTitulos({
       q: 'película',
       tipo: TIPO_TITULO.PELICULA,
       genero: 'drama',
-      actor: 6193,
-      director: 525,
+      persona: 6193,
       pagina: 1,
     });
 
-    expect(resultados.resultados.map(({ tmdbId }) => tmdbId)).toEqual([1]);
-    expect(tmdbIntegration.obtenerCreditosPersona).toHaveBeenNthCalledWith(1, {
+    expect(resultados.resultados.map(({ tmdbId }) => tmdbId)).toEqual([3, 1]);
+    expect(tmdbIntegration.obtenerCreditosPersona).toHaveBeenCalledOnce();
+    expect(tmdbIntegration.obtenerCreditosPersona).toHaveBeenCalledWith({
       personaId: 6193,
       tipo: TIPO_TITULO.PELICULA,
     });
-    expect(tmdbIntegration.obtenerCreditosPersona).toHaveBeenNthCalledWith(2, {
-      personaId: 525,
-      tipo: TIPO_TITULO.PELICULA,
+  });
+
+  it('sin texto lista lo que la persona actuó o dirigió, sin repetir títulos', async () => {
+    tmdbIntegration.obtenerCreditosPersona.mockResolvedValueOnce({
+      cast: [titulo({ tmdbId: 5 }), titulo({ tmdbId: 7 })],
+      crew: [
+        { ...titulo({ tmdbId: 5 }), puesto: 'Director' },
+        { ...titulo({ tmdbId: 6 }), puesto: 'Director' },
+      ],
     });
+
+    const resultados = await busquedaService.buscarTitulos({
+      q: '',
+      tipo: TIPO_TITULO.PELICULA,
+      persona: 6193,
+      pagina: 1,
+    });
+
+    expect(resultados.resultados.map(({ tmdbId }) => tmdbId)).toEqual([7, 6, 5]);
+    expect(resultados.totalResultados).toBe(3);
+    expect(tmdbIntegration.buscarTitulosPorTexto).not.toHaveBeenCalled();
   });
 
   it('devuelve solo los géneros unificados que valida contra TMDB', async () => {
@@ -190,12 +202,12 @@ describe('busqueda.service', () => {
       resultados: [{ id: '6193', nombre: 'Leonardo', fotoUrl: null }],
       totalPaginas: 1,
     });
-    await expect(busquedaService.buscarPersonas({ q: 'Leo', rol: 'actor' })).rejects.toBeInstanceOf(
+    await expect(busquedaService.buscarPersonas({ q: 'Leo' })).rejects.toBeInstanceOf(
       ExternalServiceError,
     );
   });
 
-  it('incluye personas secundarias si los créditos confirman el rol', async () => {
+  it('sugiere actores y directores en la misma lista y valida a las demás personas por sus créditos', async () => {
     tmdbIntegration.buscarPersonas.mockImplementation(async ({ pagina }) => ({
       resultados:
         pagina === 1
@@ -208,9 +220,21 @@ describe('busqueda.service', () => {
               },
               {
                 id: 11,
-                nombre: 'Actor secundario',
+                nombre: 'Directora',
                 fotoUrl: null,
                 departamentoConocido: 'Directing',
+              },
+              {
+                id: 13,
+                nombre: 'Guionista que también actuó',
+                fotoUrl: null,
+                departamentoConocido: 'Writing',
+              },
+              {
+                id: 14,
+                nombre: 'Productora',
+                fotoUrl: null,
+                departamentoConocido: 'Production',
               },
             ]
           : [
@@ -224,23 +248,26 @@ describe('busqueda.service', () => {
       totalPaginas: 5,
     }));
     tmdbIntegration.obtenerCreditosCombinados.mockImplementation(async ({ personaId }) => ({
-      cast: personaId === 11 ? [{ id: 901 }] : [],
+      cast: personaId === 13 ? [{ id: 901 }] : [],
       crew: [],
     }));
 
-    const personas = await busquedaService.buscarPersonas({ q: 'actores', rol: 'actor' });
+    const personas = await busquedaService.buscarPersonas({ q: 'personas' });
 
-    expect(personas.map(({ id }) => id)).toEqual([10, 11, 12]);
+    expect(personas.map(({ id }) => id)).toEqual([10, 11, 13, 12]);
     expect(
       tmdbIntegration.buscarPersonas.mock.calls.map(([parametros]) => parametros.pagina),
     ).toEqual([1, 2]);
-    expect(tmdbIntegration.obtenerCreditosCombinados).toHaveBeenCalledOnce();
+    expect(tmdbIntegration.obtenerCreditosCombinados).toHaveBeenCalledTimes(2);
   });
 
-  it('rechaza la resolución de una persona que no tiene el rol indicado', async () => {
-    tmdbIntegration.obtenerCreditosCombinados.mockResolvedValueOnce({ cast: [], crew: [] });
+  it('rechaza la resolución de una persona que no actuó ni dirigió', async () => {
+    tmdbIntegration.obtenerCreditosCombinados.mockResolvedValueOnce({
+      cast: [],
+      crew: [{ id: 1, job: 'Writer' }],
+    });
 
-    await expect(busquedaService.obtenerPersona({ id: 6193, rol: 'actor' })).rejects.toMatchObject({
+    await expect(busquedaService.obtenerPersona({ id: 6193 })).rejects.toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
     });

@@ -52,7 +52,7 @@ describe('MainLayout', () => {
     expect(inicio.querySelector('img')).toBeInTheDocument();
   });
 
-  it('sin sesión muestra solo los enlaces públicos y el acceso a la watchlist', () => {
+  it('sin sesión muestra solo los enlaces públicos, sin la watchlist', () => {
     renderLayout();
 
     const explorar = screen.getByRole('navigation', { name: 'Explorar' });
@@ -62,13 +62,10 @@ describe('MainLayout', () => {
         .map((link) => link.textContent),
     ).toEqual(['Según tu ánimo']);
     expect(screen.queryByRole('navigation', { name: 'Principal' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Mi watchlist' })).toHaveAttribute(
-      'href',
-      '/watchlist',
-    );
+    expect(screen.queryByRole('link', { name: 'Mi watchlist' })).not.toBeInTheDocument();
   });
 
-  it('en celular el menú muestra los enlaces públicos y la watchlist aunque no haya sesión', async () => {
+  it('en celular sin sesión el menú muestra solo los enlaces públicos', async () => {
     renderLayout();
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
@@ -78,7 +75,7 @@ describe('MainLayout', () => {
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Según tu ánimo', 'Mi watchlist']);
+    ).toEqual(['Según tu ánimo']);
   });
 
   it('con sesión suma los enlaces de la cuenta, sin el panel si no es admin', () => {

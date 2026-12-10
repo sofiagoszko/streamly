@@ -8,6 +8,7 @@ export function FiltrosActivos({ filtros, onQuitar, onLimpiar }) {
         <Chip
           key={filtro.clave}
           size="md"
+          variant="destacado"
           onRemove={() => onQuitar(filtro)}
           removeLabel={`Quitar ${filtro.etiqueta}`}
         >

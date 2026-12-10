@@ -7,7 +7,7 @@ import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
 import { TrashIcon } from '../../components/ui/icons.jsx';
 import { FOCUS_RING_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { rutaDetalle } from '../../app/rutas.js';
-import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../busqueda/busqueda.constants.js';
+import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../titulos/titulo.constants.js';
 import { DatosTitulo } from '../busqueda/DatosTitulo.jsx';
 
 export function TarjetaWatchlist({ item, quitando, deshabilitado = false, onQuitar }) {

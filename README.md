@@ -43,7 +43,8 @@ Un buscador unificado que permite encontrar cualquier película o serie y saber,
 
 | Funcionalidad   | Qué ofrece                                                                                          |
 | --------------- | --------------------------------------------------------------------------------------------------- |
-| Búsqueda        | Películas y series por texto, tipo, año, género, actor o director                                   |
+| Búsqueda        | Películas y series por texto, tipo, año, género o persona (actor o director)                        |
+| Detalle         | Ficha del título, puntuaciones de TMDB, IMDb y Rotten Tomatoes, reparto y títulos similares         |
 | Disponibilidad  | En qué plataformas está cada título en tu región, con enlace directo y comparación entre regiones   |
 | Watchlist       | Títulos guardados, con aviso por mail cuando uno pasa a estar disponible en tu región               |
 | Mis plataformas | Elegir las plataformas contratadas y buscar solo en ellas                                           |
@@ -75,6 +76,7 @@ Copiar `apps/api/.env.example` como `apps/api/.env` y completar las claves de Su
 | Variable                         | Para qué sirve                                                                      |
 | -------------------------------- | ----------------------------------------------------------------------------------- |
 | `STREAMING_AVAILABILITY_API_KEY` | Deep links de la ficha y sincronización diaria de disponibilidad                    |
+| `MDBLIST_API_KEY`                | Puntuaciones de IMDb y Rotten Tomatoes en el detalle                                |
 | `RESEND_API_KEY`, `RESEND_FROM`  | Mails de avisos de la watchlist                                                     |
 | `SMTP_*`, `MAIL_FROM`            | Mails de la cuenta (recuperar la contraseña y cambiar el mail)                      |
 | `TRUST_PROXY`                    | Proxies de confianza, para detectar bien la región (ver [API](#búsqueda-y-títulos)) |
@@ -96,34 +98,36 @@ supabase/
 ```
 
 - Los datos viven en Supabase y solo la API accede a ellos; la web habla únicamente con la API.
-- Catálogo y disponibilidad: TMDB (con datos de JustWatch). Deep links a cada plataforma: Streaming Availability API.
+- Catálogo y disponibilidad: TMDB (con datos de JustWatch). Deep links a cada plataforma: Streaming Availability API. Puntuaciones de IMDb y Rotten Tomatoes: MDBList.
 - Las convenciones del proyecto (capas, nombres, idioma, commits) están en [AGENTS.md](./AGENTS.md).
 
 ## Pantallas
 
-| Ruta                      | Sesión | Descripción                                                                                                                      |
-| ------------------------- | :----: | -------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                       |        | Entrada: lleva al inicio de sesión o, con sesión, a `/buscar` (si trae una búsqueda, como `?q=`, va directo a `/buscar`)         |
-| `/buscar`                 |        | Búsqueda de películas y series                                                                                                   |
-| `/titulos/:tipo/:tmdbId`  |        | Detalle de un título con su disponibilidad en la región, los idiomas por plataforma y, con sesión, la comparación entre regiones |
-| `/watchlist`              |   sí   | Títulos guardados por el usuario                                                                                                 |
-| `/mis-plataformas`        |   sí   | Elegir las plataformas contratadas                                                                                               |
-| `/perfil`                 |   sí   | Mail y región de la cuenta, plataformas propias y accesos a las acciones de cuenta                                               |
-| `/perfil/cuenta`          |   sí   | Cambiar el mail, cambiar la contraseña y eliminar la cuenta                                                                      |
-| `/admin`                  | admin  | Panel de administración: lleva a `/admin/metricas`                                                                               |
-| `/admin/metricas`         | admin  | Pestaña «Métricas»: totales y rankings de uso por período                                                                        |
-| `/admin/usuarios`         | admin  | Pestaña «Usuarios»: listado paginado con búsqueda por mail y filtros por región y estado                                         |
-| `/iniciar-sesion`         |        | Inicio de sesión (solo sin sesión)                                                                                               |
-| `/registro`               |        | Registro (solo sin sesión)                                                                                                       |
-| `/recuperar-contrasena`   |        | Pedir un enlace por mail para restablecer la contraseña (solo sin sesión)                                                        |
-| `/restablecer-contrasena` |        | Elegir una contraseña nueva desde el enlace del mail                                                                             |
-| `/confirmar-mail`         |        | Confirmar el cambio de mail desde el enlace del mail                                                                             |
+| Ruta                      | Sesión | Descripción                                                                                                                   |
+| ------------------------- | :----: | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/`                       |        | Entrada: lleva al inicio de sesión o, con sesión, a `/buscar` (si trae una búsqueda, como `?q=`, va directo a `/buscar`)      |
+| `/buscar`                 |        | Búsqueda de películas y series                                                                                                |
+| `/titulos/:tipo/:tmdbId`  |        | Ficha, puntuaciones, disponibilidad en la región, idiomas por plataforma, reparto, similares y, con sesión, comparar regiones |
+| `/watchlist`              |   sí   | Títulos guardados por el usuario                                                                                              |
+| `/mis-plataformas`        |   sí   | Elegir las plataformas contratadas                                                                                            |
+| `/perfil`                 |   sí   | Mail y región de la cuenta, plataformas propias y accesos a las acciones de cuenta                                            |
+| `/perfil/cuenta`          |   sí   | Cambiar el mail, cambiar la contraseña y eliminar la cuenta                                                                   |
+| `/admin`                  | admin  | Panel de administración: lleva a `/admin/metricas`                                                                            |
+| `/admin/metricas`         | admin  | Pestaña «Métricas»: totales y rankings de uso por período                                                                     |
+| `/admin/usuarios`         | admin  | Pestaña «Usuarios»: listado paginado con búsqueda por mail y filtros por región y estado                                      |
+| `/iniciar-sesion`         |        | Inicio de sesión (solo sin sesión)                                                                                            |
+| `/registro`               |        | Registro (solo sin sesión)                                                                                                    |
+| `/recuperar-contrasena`   |        | Pedir un enlace por mail para restablecer la contraseña (solo sin sesión)                                                     |
+| `/restablecer-contrasena` |        | Elegir una contraseña nueva desde el enlace del mail                                                                          |
+| `/confirmar-mail`         |        | Confirmar el cambio de mail desde el enlace del mail                                                                          |
 
 La nav del header ofrece la búsqueda según tu ánimo a cualquier visitante y, con sesión, también lleva a «Mi watchlist», «Mis plataformas» y «Perfil». Sin sesión, `/watchlist` invita a iniciar sesión. Con sesión, el avatar abre un menú con «Perfil» y «Cerrar sesión».
 
 En el perfil, las plataformas se editan con el mismo listado que en `/mis-plataformas`, y las acciones de cuenta llevan a cada sección de `/perfil/cuenta`. Los enlaces que llegan por mail vencen a los 30 minutos. Eliminar la cuenta borra al usuario y todos sus datos.
 
 Las pantallas de ingreso (inicio de sesión, registro y las de contraseña y mail) ocupan toda la pantalla, en modo oscuro y con un mosaico de pósters de títulos en tendencia de fondo. El inicio de sesión ofrece «Explorar sin cuenta», que lleva a `/buscar`.
+
+La búsqueda y el detalle ocupan todo el ancho de la pantalla, con una franja superior: la búsqueda con el buscador y el detalle con el póster, la ficha y las puntuaciones sobre el póster difuminado. En el detalle, «Idiomas disponibles», «Comparar regiones», «Reparto y equipo» y «Títulos similares» son secciones plegables, y los similares se piden recién al abrir su sección.
 
 Si una pantalla falla o no se puede descargar, se muestra «Algo salió mal» con un botón para recargar, sin perder el header.
 
@@ -210,20 +214,22 @@ Todas las rutas empiezan con `/api`. Las respuestas exitosas tienen la forma `{ 
 | GET    | `/region`                                           |        | Región detectada del usuario                                               |
 | GET    | `/busqueda`                                         |        | Busca películas y series con texto o filtros de catálogo                   |
 | GET    | `/busqueda/generos`                                 |        | Lista géneros disponibles para filtrar películas y series                  |
-| GET    | `/busqueda/personas`                                |        | Busca actores o directores. Query: `q` (mínimo 2 letras), `rol`            |
-| GET    | `/busqueda/personas/:id`                            |        | Resuelve una persona por su ID. Query: `rol`                               |
+| GET    | `/busqueda/personas`                                |        | Busca personas que actúan o dirigen. Query: `q` (mínimo 2 letras)          |
+| GET    | `/busqueda/personas/:id`                            |        | Resuelve una persona que actúa o dirige por su ID                          |
 | GET    | `/busqueda/propias`                                 |   sí   | Búsqueda de títulos disponibles en las plataformas del usuario             |
 | GET    | `/titulos/destacados`                               |        | Pósters de títulos en tendencia para el fondo de las pantallas de ingreso  |
-| GET    | `/titulos/:tipo/:tmdbId`                            |        | Detalle de una película o serie (`tipo`: `pelicula` o `serie`)             |
+| GET    | `/titulos/:tipo/:tmdbId`                            |        | Ficha de una película o serie (`tipo`: `pelicula` o `serie`)               |
+| GET    | `/titulos/:tipo/:tmdbId/puntuaciones`               |        | Puntuaciones de IMDb y Rotten Tomatoes                                     |
+| GET    | `/titulos/:tipo/:tmdbId/similares`                  |        | Títulos similares con sus plataformas en la región. Query: `region`        |
 | GET    | `/titulos/:tipo/:tmdbId/disponibilidad`             |        | Plataformas activas por modalidad y enlace de TMDB para la región indicada |
 | GET    | `/titulos/:tipo/:tmdbId/disponibilidad/comparacion` |   sí   | Disponibilidad en varias regiones. Query: `regiones` (separadas por coma)  |
 
 <details>
 <summary><strong>Búsqueda</strong></summary>
 
-En `/api/busqueda`, `q` se puede omitir cuando se indica `tipo`, `anio`, `genero`, `actor` o `director`. `genero` recibe el ID unificado de `/api/busqueda/generos`; `actor` y `director` reciben identificadores de TMDB. Estos filtros se combinan entre sí y con el texto, tipo y año de la consulta. Si no se indica tipo, se aplican a películas y series con el ID de género que corresponde a cada tipo.
+En `/api/busqueda`, `q` se puede omitir cuando se indica `tipo`, `anio`, `genero` o `persona`. `genero` recibe el ID unificado de `/api/busqueda/generos`; `persona` recibe el identificador de TMDB de una persona y deja los títulos en los que actúa o que dirigió. Estos filtros se combinan entre sí y con el texto, tipo y año de la consulta. Si no se indica tipo, se aplican a películas y series con el ID de género que corresponde a cada tipo.
 
-La búsqueda de personas recibe `rol=actor` o `rol=director`; la web conserva solo el ID en la URL y consulta `/api/busqueda/personas/:id` para mostrar el nombre validado por la API. Las páginas mantienen esos filtros. Cuando una página de texto no tiene coincidencias, la API revisa hasta tres páginas consecutivas y la web permite continuar la búsqueda o limpiar los filtros.
+La búsqueda de personas devuelve a quienes actúan o dirigen. La web conserva solo el ID en la URL (`?persona=`) y consulta `/api/busqueda/personas/:id` para mostrar el nombre validado por la API. Las páginas mantienen esos filtros. Cuando una página de texto no tiene coincidencias, la API revisa hasta tres páginas consecutivas y la web permite continuar la búsqueda o limpiar los filtros.
 
 `/api/busqueda/propias` combina esos filtros de catálogo con la disponibilidad de las plataformas del usuario, que también actúa como filtro y permite buscar sin texto.
 
@@ -239,6 +245,24 @@ Cada búsqueda de la página 1 queda registrada para las [métricas](#métricas)
 - Es público y no lee la sesión, así que la respuesta no lleva cookies y se puede cachear: va con `Cache-Control: public, max-age=3600`, y la API guarda las tendencias en memoria.
 - Tiene un límite de pedidos por IP y responde `429` si se supera.
 - Si falla TMDB para películas o para series, devuelve los pósters del otro tipo; si fallan los dos, responde `502`.
+
+</details>
+
+<details>
+<summary><strong>Ficha, puntuaciones y similares</strong></summary>
+
+`GET /api/titulos/:tipo/:tmdbId` devuelve la ficha con un solo pedido a TMDB: géneros, países, duración (por episodio en las series), temporadas y episodios, clasificación por edad, equipo (dirección, guion o creación, hasta 6 personas) y reparto (hasta 12). La clasificación sale de Argentina y, si no hay, de Estados Unidos; no depende de la región del usuario.
+
+`GET /api/titulos/:tipo/:tmdbId/puntuaciones` devuelve `{ puntuaciones }` con las de IMDb y Rotten Tomatoes, que salen de MDBList.
+
+- `puntuaciones` es `null` cuando no se consultaron: falta `MDBLIST_API_KEY`, se agotó el cupo del día (900 consultas), MDBList está en pausa o falló. Es `[]` si MDBList no conoce el título. La ficha muestra siempre la puntuación de TMDB y suma las demás cuando llegan.
+- Cada título se guarda en memoria 24 horas, así que solo la primera consulta del día gasta cupo.
+- Ante un `429` o un error del servidor de MDBList, la API deja de consultarlo el tiempo que pide `Retry-After` o, si no lo indica, 5 minutos.
+- El cupo y la pausa viven en la memoria de cada instancia de la API.
+- Hay un límite de pedidos por IP por minuto y otro por día, para que nadie pueda agotar el cupo de todos.
+- Responde `404` si el título no existe en TMDB, sin gastar cupo.
+
+`GET /api/titulos/:tipo/:tmdbId/similares?region=AR` devuelve `{ titulos, verificacionIncompleta }` con hasta 18 recomendaciones de TMDB y las plataformas activas en las que cada una se puede ver con suscripción, gratis o con anuncios en esa región. Si no se pudieron consultar las ofertas de algún título, ese título viene sin plataformas y `verificacionIncompleta` es `true`. Con sesión, la web marca solo las plataformas propias y avisa cuando la verificación quedó incompleta.
 
 </details>
 
@@ -349,4 +373,4 @@ Devuelve `{ usuarios, total, pagina, totalPaginas }`, de a 10 usuarios.
 | [apps/api/README.md](apps/api/README.md) | Jobs programados y avisos de la watchlist                   |
 | [supabase/README.md](supabase/README.md) | Base de datos y cómo asignar el rol de administrador        |
 
-<p align="center"><sub>Datos de títulos provistos por TMDB y datos de disponibilidad provistos por JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</sub></p>
+<p align="center"><sub>Datos de títulos provistos por TMDB y datos de disponibilidad provistos por JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. Puntuaciones de IMDb y Rotten Tomatoes provistas por MDBList.</sub></p>

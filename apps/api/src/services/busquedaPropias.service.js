@@ -3,7 +3,7 @@ import { FILTRO_PLATAFORMAS } from '../config/busqueda.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 import * as usuarioPlataformaRepository from '../repositories/usuarioPlataforma.repository.js';
 import * as busquedaService from './busqueda.service.js';
-import * as usuarioPlataformaService from './usuarioPlataforma.service.js';
+import * as plataformaService from './plataforma.service.js';
 
 function respuestaVacia(pagina) {
   return {
@@ -17,7 +17,7 @@ function respuestaVacia(pagina) {
 
 async function filtrarPagina({ buscarPagina, pagina, region, plataformas }) {
   const { resultados, totalPaginas, totalResultados } = await buscarPagina(pagina);
-  const disponibilidades = await usuarioPlataformaService.obtenerPlataformasDelUsuarioPorTitulo({
+  const disponibilidades = await plataformaService.obtenerPlataformasPorTitulo({
     titulos: resultados,
     region,
     plataformas,

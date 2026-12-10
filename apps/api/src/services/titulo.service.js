@@ -11,7 +11,13 @@ import {
   comparacionDisponibilidadSchema,
   disponibilidadSchema,
 } from '../models/disponibilidad.model.js';
-import { tendenciasSchema, tituloSchema } from '../models/titulo.model.js';
+import {
+  fichaTituloSchema,
+  recomendacionesSchema,
+  tendenciasSchema,
+  titulosSimilaresSchema,
+  tituloSchema,
+} from '../models/titulo.model.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 import * as deepLinkService from './deepLink.service.js';
 import * as plataformaService from './plataforma.service.js';
@@ -19,6 +25,32 @@ import * as plataformaService from './plataforma.service.js';
 export async function obtenerDetalleTitulo({ tipo, tmdbId }) {
   const respuesta = await tmdbIntegration.obtenerDetalle(tipo, tmdbId);
   return validateExternalResponse(tituloSchema, respuesta);
+}
+
+export async function obtenerFichaTitulo({ tipo, tmdbId }) {
+  const respuesta = await tmdbIntegration.obtenerFicha(tipo, tmdbId);
+  return validateExternalResponse(fichaTituloSchema, respuesta);
+}
+
+export async function listarTitulosSimilares({ tipo, tmdbId, region = env.DEFAULT_REGION }) {
+  const [recomendaciones, plataformasActivas] = await Promise.all([
+    tmdbIntegration.listarRecomendaciones({ tipo, tmdbId }),
+    plataformaRepository.listarActivas(),
+  ]);
+  const titulos = validateExternalResponse(recomendacionesSchema, recomendaciones);
+  const disponibilidades = await plataformaService.obtenerPlataformasPorTitulo({
+    titulos,
+    region,
+    plataformas: plataformasActivas,
+  });
+
+  return validateExternalResponse(titulosSimilaresSchema, {
+    titulos: titulos.map((titulo, indice) => ({
+      ...titulo,
+      plataformas: disponibilidades[indice].plataformas,
+    })),
+    verificacionIncompleta: disponibilidades.some(({ verificado }) => !verificado),
+  });
 }
 
 function intercalar(listas) {
@@ -85,7 +117,6 @@ async function armarDisponibilidad({
 }
 
 export async function obtenerDisponibilidad({ tipo, tmdbId, region = env.DEFAULT_REGION }) {
-  const codigoRegion = String(region).toUpperCase();
   const [ofertasPorRegion, plataformasActivas] = await obtenerDatosDisponibilidad({
     tipo,
     tmdbId,
@@ -94,10 +125,10 @@ export async function obtenerDisponibilidad({ tipo, tmdbId, region = env.DEFAULT
   return armarDisponibilidad({
     tipo,
     tmdbId,
-    region: codigoRegion,
+    region,
     ofertasPorRegion,
     plataformasActivas,
-    completarDeepLinks: CODIGOS_REGION_SOPORTADOS.includes(codigoRegion)
+    completarDeepLinks: CODIGOS_REGION_SOPORTADOS.includes(region)
       ? deepLinkService.agregarDeepLinks
       : deepLinkService.agregarDeepLinksGuardados,
   });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { TIPOS_TITULO } from '@buscador/shared/constants';
+import { FUNCIONES_EQUIPO, REGION_PATTERN, TIPOS_TITULO } from '@buscador/shared/constants';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
+import { resultadoBusquedaSchema } from './busqueda.model.js';
 import { tmdbImageUrlSchema } from './tmdb.model.js';
 
 export const TITULO_COLUMNS =
@@ -52,6 +53,56 @@ export const tituloSchema = z.object({
   anio: z.number().int().nullable(),
   puntuacion: z.number().min(0).max(10).nullable(),
   generosTmdb: z.array(z.number().int().positive()).nullable().default(null),
+});
+
+const enteroPositivoOpcionalSchema = z.number().int().positive().nullable();
+const personaIdSchema = z.number().int().positive();
+
+export const fichaTituloSchema = tituloSchema.extend({
+  generos: z.array(z.string().min(1)),
+  paises: z.array(z.string().regex(REGION_PATTERN)),
+  duracionMinutos: enteroPositivoOpcionalSchema,
+  temporadas: enteroPositivoOpcionalSchema,
+  episodios: enteroPositivoOpcionalSchema,
+  clasificacion: z.string().min(1).max(TMDB_CONFIG.MAX_LARGO_CLASIFICACION).nullable(),
+  equipo: z
+    .array(
+      z.object({
+        id: personaIdSchema,
+        nombre: z.string().min(1),
+        funciones: z.array(z.enum(FUNCIONES_EQUIPO)).min(1),
+      }),
+    )
+    .max(TMDB_CONFIG.MAX_EQUIPO),
+  reparto: z
+    .array(
+      z.object({
+        id: personaIdSchema,
+        nombre: z.string().min(1),
+        personaje: z.string().min(1).nullable(),
+      }),
+    )
+    .max(TMDB_CONFIG.MAX_REPARTO),
+});
+
+export const recomendacionesSchema = z
+  .array(resultadoBusquedaSchema.omit({ relevancia: true }))
+  .max(TMDB_CONFIG.MAX_TITULOS_SIMILARES);
+
+export const titulosSimilaresSchema = z.object({
+  titulos: z.array(
+    resultadoBusquedaSchema.omit({ relevancia: true }).extend({
+      plataformas: z.array(
+        z.object({
+          id: z.number().int().positive(),
+          tmdbProviderId: z.number().int().positive(),
+          nombre: z.string().min(1),
+          logoPath: z.string().min(1).nullable(),
+        }),
+      ),
+    }),
+  ),
+  verificacionIncompleta: z.boolean(),
 });
 
 export const tendenciasSchema = z.array(

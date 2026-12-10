@@ -1,11 +1,22 @@
 import { env } from '../config/env.config.js';
-import { RUTA_TMDB_POR_TIPO, TMDB_CONFIG } from '../config/tmdb.config.js';
+import {
+  APPEND_FICHA_POR_TIPO,
+  FUNCION_EQUIPO_POR_JOB_TMDB,
+  PAISES_CLASIFICACION,
+  RUTA_TMDB_POR_TIPO,
+  TMDB_CONFIG,
+} from '../config/tmdb.config.js';
 import { ExternalServiceError, NotFoundError } from '../errors/index.js';
 import { createConcurrencyLimiter } from '../utils/concurrencyLimiter.js';
 import { parseYear } from '../utils/date.js';
 import { fetchJson } from '../utils/fetchJson.js';
 import { createTtlCache } from '../utils/ttlCache.js';
-import { TIPO_OFERTA, TIPO_TITULO } from '@buscador/shared/constants';
+import {
+  FUNCION_EQUIPO,
+  REGION_PATTERN,
+  TIPO_OFERTA,
+  TIPO_TITULO,
+} from '@buscador/shared/constants';
 import { httpUrlSchema } from '@buscador/shared/schemas';
 
 const { BASE_URL, TIMEOUT_MS, POSTER_BASE_URL, PROFILE_BASE_URL } = TMDB_CONFIG;
@@ -62,6 +73,14 @@ const creditosCombinadosCache = createTtlCache({
 const tendenciasCache = createTtlCache({
   ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
   maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES_TENDENCIAS,
+});
+const fichasCache = createTtlCache({
+  ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
+  maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES_FICHAS,
+});
+const recomendacionesCache = createTtlCache({
+  ttlMs: TMDB_CONFIG.CACHE_TTL_MS,
+  maxEntries: TMDB_CONFIG.CACHE_MAX_ENTRIES_RECOMENDACIONES,
 });
 
 function esNoEncontrado(error) {
@@ -292,30 +311,193 @@ export function listarGenerosPorTipo(tipo) {
   });
 }
 
-export async function obtenerDetalle(tipo, tmdbId) {
+function rutaDeTipo(tipo) {
   const ruta = RUTA_TMDB_POR_TIPO[tipo];
   if (!ruta) {
     throw new TypeError(`Tipo de título inválido: ${tipo}`);
   }
+  return ruta;
+}
 
-  return detallesCache.getOrSet(`${tipo}:${tmdbId}`, async () => {
-    let response;
-    try {
-      response = await tmdbRequest(`/${ruta}/${tmdbId}`, { language: TMDB_LANGUAGE });
-    } catch (error) {
-      if (esNoEncontrado(error)) {
-        throw new NotFoundError('No se encontró el título solicitado');
-      }
-      throw error;
+async function consultarTitulo(tipo, tmdbId, path = '', parametros = {}) {
+  try {
+    return await tmdbRequest(`/${rutaDeTipo(tipo)}/${tmdbId}${path}`, {
+      language: TMDB_LANGUAGE,
+      ...parametros,
+    });
+  } catch (error) {
+    if (esNoEncontrado(error)) {
+      throw new NotFoundError('No se encontró el título solicitado');
     }
+    throw error;
+  }
+}
 
-    return {
-      ...normalizarBase(response, tipo),
-      sinopsis: obtenerTexto(response?.overview),
-      generosTmdb: (Array.isArray(response?.genres) ? response.genres : [])
-        .map((genero) => genero?.id)
-        .filter(Number.isInteger),
-    };
+function listaDe(valor) {
+  return Array.isArray(valor) ? valor : [];
+}
+
+function enteroPositivo(valor) {
+  return Number.isInteger(valor) && valor > 0 ? valor : null;
+}
+
+function normalizarDetalle(response, tipo) {
+  return {
+    ...normalizarBase(response, tipo),
+    sinopsis: obtenerTexto(response?.overview),
+    generosTmdb: listaDe(response?.genres)
+      .map((genero) => genero?.id)
+      .filter(Number.isInteger),
+  };
+}
+
+export async function obtenerDetalle(tipo, tmdbId) {
+  rutaDeTipo(tipo);
+  return detallesCache.getOrSet(`${tipo}:${tmdbId}`, async () =>
+    normalizarDetalle(await consultarTitulo(tipo, tmdbId), tipo),
+  );
+}
+
+function certificacionesDePelicula(response) {
+  return listaDe(response?.release_dates?.results).map((resultado) => ({
+    pais: resultado?.iso_3166_1,
+    certificacion:
+      listaDe(resultado?.release_dates)
+        .map((estreno) => obtenerTexto(estreno?.certification))
+        .find(Boolean) ?? null,
+  }));
+}
+
+function certificacionesDeSerie(response) {
+  return listaDe(response?.content_ratings?.results).map((resultado) => ({
+    pais: resultado?.iso_3166_1,
+    certificacion: obtenerTexto(resultado?.rating),
+  }));
+}
+
+function elegirClasificacion(certificaciones) {
+  for (const pais of PAISES_CLASIFICACION) {
+    const encontrada = certificaciones.find(
+      (certificacion) => certificacion.pais === pais && certificacion.certificacion,
+    );
+    if (encontrada) {
+      return encontrada.certificacion.trim().slice(0, TMDB_CONFIG.MAX_LARGO_CLASIFICACION);
+    }
+  }
+  return null;
+}
+
+function funcionDeJob(job) {
+  return Object.hasOwn(FUNCION_EQUIPO_POR_JOB_TMDB, job) ? FUNCION_EQUIPO_POR_JOB_TMDB[job] : null;
+}
+
+function combinarEquipo(miembros) {
+  const porId = new Map();
+  for (const { id, nombre, funcion } of miembros) {
+    if (!enteroPositivo(id) || !nombre || !funcion) {
+      continue;
+    }
+    const persona = porId.get(id) ?? { id, nombre, funciones: [] };
+    if (!persona.funciones.includes(funcion)) {
+      persona.funciones.push(funcion);
+    }
+    porId.set(id, persona);
+  }
+  return [...porId.values()].slice(0, TMDB_CONFIG.MAX_EQUIPO);
+}
+
+function miembroDeEquipo(persona, funcion) {
+  return { id: persona?.id, nombre: obtenerTexto(persona?.name), funcion };
+}
+
+function personaDeReparto(id, nombre, personaje) {
+  return { id, nombre: obtenerTexto(nombre), personaje: obtenerTexto(personaje) };
+}
+
+function recortarReparto(reparto) {
+  return reparto
+    .filter(({ id, nombre }) => enteroPositivo(id) && nombre)
+    .slice(0, TMDB_CONFIG.MAX_REPARTO);
+}
+
+const DATOS_FICHA_POR_TIPO = Object.freeze({
+  [TIPO_TITULO.PELICULA]: (response) => ({
+    paises: listaDe(response?.production_countries).map((pais) => pais?.iso_3166_1),
+    duracionMinutos: enteroPositivo(response?.runtime),
+    temporadas: null,
+    episodios: null,
+    certificaciones: certificacionesDePelicula(response),
+    equipo: listaDe(response?.credits?.crew).map((persona) =>
+      miembroDeEquipo(persona, funcionDeJob(persona?.job)),
+    ),
+    reparto: listaDe(response?.credits?.cast).map((persona) =>
+      personaDeReparto(persona?.id, persona?.name, persona?.character),
+    ),
+  }),
+  [TIPO_TITULO.SERIE]: (response) => ({
+    paises: listaDe(response?.origin_country),
+    duracionMinutos:
+      enteroPositivo(listaDe(response?.episode_run_time)[0]) ??
+      enteroPositivo(response?.last_episode_to_air?.runtime),
+    temporadas: enteroPositivo(response?.number_of_seasons),
+    episodios: enteroPositivo(response?.number_of_episodes),
+    certificaciones: certificacionesDeSerie(response),
+    equipo: [
+      ...listaDe(response?.created_by).map((persona) =>
+        miembroDeEquipo(persona, FUNCION_EQUIPO.CREACION),
+      ),
+      ...listaDe(response?.aggregate_credits?.crew).flatMap((persona) =>
+        listaDe(persona?.jobs).map((trabajo) =>
+          miembroDeEquipo(persona, funcionDeJob(trabajo?.job)),
+        ),
+      ),
+    ],
+    reparto: listaDe(response?.aggregate_credits?.cast).map((persona) =>
+      personaDeReparto(persona?.id, persona?.name, listaDe(persona?.roles)[0]?.character),
+    ),
+  }),
+});
+
+function normalizarFicha(response, tipo) {
+  const { paises, certificaciones, equipo, reparto, ...datos } =
+    DATOS_FICHA_POR_TIPO[tipo](response);
+
+  return {
+    ...normalizarDetalle(response, tipo),
+    ...datos,
+    generos: listaDe(response?.genres)
+      .map((genero) => obtenerTexto(genero?.name))
+      .filter(Boolean),
+    paises: [...new Set(paises.filter((pais) => REGION_PATTERN.test(pais ?? '')))],
+    clasificacion: elegirClasificacion(certificaciones),
+    equipo: combinarEquipo(equipo),
+    reparto: recortarReparto(reparto),
+  };
+}
+
+export async function obtenerFicha(tipo, tmdbId) {
+  rutaDeTipo(tipo);
+  return fichasCache.getOrSet(`${tipo}:${tmdbId}`, async () => {
+    const response = await consultarTitulo(tipo, tmdbId, '', {
+      append_to_response: APPEND_FICHA_POR_TIPO[tipo],
+    });
+    detallesCache.set(`${tipo}:${tmdbId}`, normalizarDetalle(response, tipo));
+    return normalizarFicha(response, tipo);
+  });
+}
+
+export async function listarRecomendaciones({ tipo, tmdbId }) {
+  rutaDeTipo(tipo);
+  return recomendacionesCache.getOrSet(`${tipo}:${tmdbId}`, async () => {
+    const response = await consultarTitulo(tipo, tmdbId, '/recommendations');
+    const resultados = response?.results;
+    if (!Array.isArray(resultados)) {
+      return resultados;
+    }
+    return resultados
+      .filter((item) => item?.adult !== true)
+      .slice(0, TMDB_CONFIG.MAX_TITULOS_SIMILARES)
+      .map((item) => normalizarBase(item, tipo));
   });
 }
 

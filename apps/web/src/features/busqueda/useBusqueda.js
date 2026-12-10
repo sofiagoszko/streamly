@@ -51,8 +51,7 @@ export function useBusqueda(estadoGuardado) {
       const soloPropias = Boolean(filtrosConsulta.soloPropias);
       const ultimaBusqueda = {
         ...convertirFiltros(filtrosValidos),
-        actorNombre: filtrosConsulta.actorNombre ?? '',
-        directorNombre: filtrosConsulta.directorNombre ?? '',
+        personaNombre: filtrosConsulta.personaNombre ?? '',
         soloPropias,
         firmaPlataformas: soloPropias ? (filtrosConsulta.firmaPlataformas ?? null) : null,
       };

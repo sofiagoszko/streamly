@@ -57,9 +57,19 @@ function configurarFetch(
   data = detallePelicula,
   disponibilidad = respuestaDisponibilidad(),
   regionDetectada = { region: 'AR', source: 'ip' },
+  { puntuaciones = null, similares = [], verificacionIncompleta = false } = {},
 ) {
   const fetchMock = vi.fn().mockImplementation((url) => {
     const urlStr = url.toString();
+    if (urlStr.includes('/puntuaciones')) {
+      return Promise.resolve({ ok: true, json: async () => ({ data: { puntuaciones } }) });
+    }
+    if (urlStr.includes('/similares')) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ data: { titulos: similares, verificacionIncompleta } }),
+      });
+    }
     if (urlStr.includes('/api/watchlist/')) {
       return Promise.resolve({
         ok: true,
@@ -128,6 +138,9 @@ function configurarFetchWatchlist({ fallarAlta = false } = {}) {
     }
     if (url.pathname === '/api/titulos/pelicula/1/disponibilidad') {
       return Promise.resolve(respuestaHttp({ data: respuestaDisponibilidad() }));
+    }
+    if (url.pathname === '/api/titulos/pelicula/1/puntuaciones') {
+      return Promise.resolve(respuestaHttp({ data: { puntuaciones: null } }));
     }
     if (url.pathname === '/api/titulos/pelicula/1') {
       return Promise.resolve(respuestaHttp({ data: detallePelicula }));
@@ -203,11 +216,10 @@ describe('PaginaDetalleTitulo', () => {
     renderDetalle();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dune' })).toBeInTheDocument();
+    expect(screen.getByText('(2021)')).toBeInTheDocument();
     expect(screen.getByText('En un futuro lejano...')).toBeInTheDocument();
-    const [terminoAnio, terminoTmdb] = screen.getAllByRole('term');
-    const [anio, puntuacionTmdb] = screen.getAllByRole('definition');
-    expect(terminoAnio).toHaveTextContent('Año');
-    expect(anio).toHaveTextContent('2021');
+    const [terminoTmdb] = screen.getAllByRole('term');
+    const [puntuacionTmdb] = screen.getAllByRole('definition');
     expect(terminoTmdb).toHaveTextContent('Puntuación en TMDB');
     expect(puntuacionTmdb).toHaveTextContent('8.1/10');
     expect(screen.getByRole('img', { name: 'Póster de Dune' })).toHaveAttribute(
@@ -370,8 +382,8 @@ describe('PaginaDetalleTitulo', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Sin imagen disponible')).toBeInTheDocument();
     expect(screen.getByText('Sinopsis no disponible')).toBeInTheDocument();
-    expect(screen.getByText('Año no disponible')).toBeInTheDocument();
     expect(screen.getByText('Puntuación no disponible')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reparto y equipo/ })).not.toBeInTheDocument();
   });
 
   it('aborta la consulta anterior al navegar rápidamente a otro título', async () => {
@@ -458,6 +470,255 @@ describe('PaginaDetalleTitulo', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'The Office' }),
     ).toBeInTheDocument();
+  });
+
+  describe('Ficha ampliada del título', () => {
+    const fichaSerie = {
+      tmdbId: 2,
+      tipo: 'serie',
+      nombre: 'Marea alta',
+      sinopsis: 'Una familia de pescadores...',
+      posterUrl: null,
+      anio: 2024,
+      puntuacion: 8.1,
+      generos: ['Drama', 'Suspenso'],
+      paises: ['AR'],
+      duracionMinutos: 52,
+      temporadas: 3,
+      episodios: 24,
+      clasificacion: '16',
+      equipo: [{ id: 10, nombre: 'Lucía Ferraro', funciones: ['creacion', 'direccion'] }],
+      reparto: [
+        { id: 20, nombre: 'Ana Ríos', personaje: 'Marina' },
+        { id: 21, nombre: 'Juan Paz', personaje: null },
+      ],
+    };
+
+    function similar(tmdbId, plataformas = []) {
+      return {
+        tmdbId,
+        tipo: 'serie',
+        nombre: `Serie ${tmdbId}`,
+        anio: 2022,
+        posterUrl: null,
+        puntuacion: 7.5,
+        plataformas,
+      };
+    }
+
+    function solicitudes(fetchMock, fragmento) {
+      return fetchMock.mock.calls.filter(([url]) => url.toString().includes(fragmento));
+    }
+
+    it('muestra géneros, clasificación, país, duración, temporadas y quién la creó', async () => {
+      configurarFetch(fichaSerie);
+
+      renderDetalle('/titulos/serie/2');
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Marea alta' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Drama')).toBeInTheDocument();
+      expect(screen.getByText('Suspenso')).toBeInTheDocument();
+      expect(screen.getByText('Clasificación:', { exact: false }).parentElement).toHaveTextContent(
+        'Clasificación: 16',
+      );
+      expect(screen.getByText('Argentina')).toBeInTheDocument();
+      expect(screen.getByText('52 min por episodio')).toBeInTheDocument();
+      expect(screen.getByText('3 temporadas')).toBeInTheDocument();
+      expect(screen.getByText('24 episodios')).toBeInTheDocument();
+      expect(screen.getByText('Creada por', { exact: false })).toHaveTextContent(
+        'Creada por Lucía Ferraro',
+      );
+    });
+
+    it('muestra las puntuaciones de IMDb y Rotten Tomatoes con su atribución', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        puntuaciones: [
+          { fuente: 'imdb', valor: 8.3 },
+          { fuente: 'rotten_tomatoes', valor: 92 },
+        ],
+      });
+
+      renderDetalle('/titulos/serie/2');
+
+      expect(await screen.findByText('Puntuación en IMDb')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Puntuaciones' })).toBeInTheDocument();
+      const definiciones = screen.getAllByRole('definition');
+      expect(definiciones.map((definicion) => definicion.textContent)).toEqual([
+        '8.1/10',
+        '8.3/10',
+        '92%',
+      ]);
+      expect(screen.getByText('Puntuación en Rotten Tomatoes')).toBeInTheDocument();
+      expect(
+        screen.getByText('Puntuaciones de IMDb y Rotten Tomatoes vía MDBList.'),
+      ).toBeInTheDocument();
+    });
+
+    it('atribuye a MDBList solo las fuentes que llegaron', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        puntuaciones: [{ fuente: 'imdb', valor: 8.3 }],
+      });
+
+      renderDetalle('/titulos/serie/2');
+
+      expect(await screen.findByText('Puntuaciones de IMDb vía MDBList.')).toBeInTheDocument();
+      expect(screen.queryByText(/Rotten Tomatoes/)).not.toBeInTheDocument();
+    });
+
+    it('muestra solo la puntuación de TMDB si no se pudieron consultar las externas', async () => {
+      configurarFetch(fichaSerie);
+
+      renderDetalle('/titulos/serie/2');
+
+      await screen.findByRole('heading', { level: 1, name: 'Marea alta' });
+      await waitFor(() => expect(screen.getAllByRole('term')).toHaveLength(1));
+      expect(screen.queryByText(/vía MDBList/)).not.toBeInTheDocument();
+    });
+
+    it('lista el reparto y el equipo con su rol al abrir la sección', async () => {
+      configurarFetch(fichaSerie);
+
+      renderDetalle('/titulos/serie/2');
+      fireEvent.click(await screen.findByRole('button', { name: /Reparto y equipo/ }));
+
+      const lista = screen.getByRole('list', { name: 'Reparto y equipo' });
+      expect(within(lista).getByText('Lucía Ferraro')).toBeInTheDocument();
+      expect(within(lista).getByText('Creación · Dirección')).toBeInTheDocument();
+      expect(within(lista).getByText('Marina')).toBeInTheDocument();
+      expect(within(lista).getByText('Reparto')).toBeInTheDocument();
+    });
+
+    it('pide los similares recién al abrir la sección y con la región detectada', async () => {
+      const fetchMock = configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [similar(5)],
+      });
+
+      renderDetalle('/titulos/serie/2');
+      const boton = await screen.findByRole('button', { name: /Títulos similares/ });
+      expect(boton).toHaveTextContent('Si te gustó Marea alta');
+      expect(solicitudes(fetchMock, '/similares')).toHaveLength(0);
+
+      fireEvent.click(boton);
+
+      const enlace = await screen.findByRole('link', { name: 'Ver detalle de Serie 5' });
+      expect(enlace).toHaveAttribute('href', '/titulos/serie/5');
+      const [[url]] = solicitudes(fetchMock, '/similares');
+      expect(new URL(url).searchParams.get('region')).toBe('AR');
+    });
+
+    it('marca en cada similar solo las plataformas propias', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [
+          similar(5, [
+            { id: 1, tmdbProviderId: 8, nombre: 'Netflix', logoPath: null },
+            { id: 2, tmdbProviderId: 119, nombre: 'Prime Video', logoPath: null },
+          ]),
+        ],
+      });
+
+      renderDetalle('/titulos/serie/2', undefined, {
+        sesion: CON_SESION,
+        propias: plataformasPropias([1]),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /Títulos similares/ }));
+
+      expect(
+        await screen.findByRole('link', { name: 'Ver detalle de Serie 5, disponible en Netflix' }),
+      ).toBeInTheDocument();
+    });
+
+    it('muestra el resto de los similares con «Ver más» sin volver a consultar', async () => {
+      const fetchMock = configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: Array.from({ length: 8 }, (_, indice) => similar(100 + indice)),
+      });
+
+      renderDetalle('/titulos/serie/2');
+      fireEvent.click(await screen.findByRole('button', { name: /Títulos similares/ }));
+
+      const lista = await screen.findByRole('list', { name: 'Títulos similares' });
+      expect(within(lista).getAllByRole('link')).toHaveLength(6);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más (2)' }));
+
+      expect(within(lista).getAllByRole('link')).toHaveLength(8);
+      expect(screen.getByRole('button', { name: 'Ver menos' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(solicitudes(fetchMock, '/similares')).toHaveLength(1);
+    });
+
+    it('no vuelve a consultar los similares al cerrar y reabrir la sección', async () => {
+      const fetchMock = configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [similar(5)],
+      });
+
+      renderDetalle('/titulos/serie/2');
+      const boton = await screen.findByRole('button', { name: /Títulos similares/ });
+      fireEvent.click(boton);
+      await screen.findByRole('link', { name: 'Ver detalle de Serie 5' });
+
+      fireEvent.click(boton);
+      fireEvent.click(boton);
+
+      expect(screen.getByRole('link', { name: 'Ver detalle de Serie 5' })).toBeInTheDocument();
+      expect(solicitudes(fetchMock, '/similares')).toHaveLength(1);
+    });
+
+    it('con sesión avisa cuando no se pudieron verificar las plataformas de algunos similares', async () => {
+      configurarFetch(fichaSerie, respuestaDisponibilidad(), undefined, {
+        similares: [similar(5)],
+        verificacionIncompleta: true,
+      });
+
+      renderDetalle('/titulos/serie/2', undefined, {
+        sesion: CON_SESION,
+        propias: plataformasPropias([1]),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /Títulos similares/ }));
+
+      expect(
+        await screen.findByText('No pudimos verificar las plataformas de algunos títulos.'),
+      ).toBeInTheDocument();
+    });
+
+    it('permite reintentar cuando fallan los similares', async () => {
+      let fallar = true;
+      const fetchMock = configurarFetch(fichaSerie);
+      const respuestaOriginal = fetchMock.getMockImplementation();
+      fetchMock.mockImplementation((url) => {
+        if (url.toString().includes('/similares')) {
+          if (fallar) {
+            fallar = false;
+            return Promise.resolve({
+              ok: false,
+              json: async () => ({
+                error: { code: 'EXTERNAL_SERVICE', message: 'No se pudo consultar TMDB' },
+              }),
+            });
+          }
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              data: { titulos: [similar(7)], verificacionIncompleta: false },
+            }),
+          });
+        }
+        return respuestaOriginal(url);
+      });
+
+      renderDetalle('/titulos/serie/2');
+      fireEvent.click(await screen.findByRole('button', { name: /Títulos similares/ }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo consultar TMDB');
+      fireEvent.click(screen.getByRole('button', { name: /Reintentar/ }));
+
+      expect(
+        await screen.findByRole('link', { name: 'Ver detalle de Serie 7' }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Disponibilidad de plataformas (E1HU2)', () => {

@@ -86,7 +86,7 @@ export function ResultadosBusqueda({
             <div className="space-y-1">
               <SectionTitle>
                 {tituloBuscado
-                  ? `Resultados para "${tituloBuscado}"`
+                  ? `Resultados para “${tituloBuscado}”`
                   : 'Resultados con los filtros seleccionados'}
               </SectionTitle>
               <p role="status" aria-live="polite" className="text-sm text-muted">

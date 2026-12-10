@@ -4,7 +4,7 @@ Instrucciones para agentes de IA (Claude Code, Codex, Cursor, etc.) y para las p
 
 ## Producto
 
-Buscador de películas y series que muestra en qué plataformas de streaming está disponible un título según la región del usuario y redirige a la plataforma. Datos de TMDB (metadata y disponibilidad vía JustWatch) y Streaming Availability API (deep links). Backlog y criterios de aceptación: issues de GitHub y tablero de Trello.
+Buscador de películas y series que muestra en qué plataformas de streaming está disponible un título según la región del usuario y redirige a la plataforma. Datos de TMDB (metadata y disponibilidad vía JustWatch) , Streaming Availability API (deep links) y MDBList (puntuaciones de IMDb y Rotten Tomatoes). Backlog y criterios de aceptación: issues de GitHub y tablero de Trello.
 
 ## Stack
 
@@ -56,7 +56,7 @@ apps/api/src/
   controllers/     <entidad>.controller.js: HTTP ↔ service
   routes/          <entidad>.routes.js + index.js
   middlewares/     <nombre>.middleware.js: validate, requireSession, detectRegion, errorHandler
-  integrations/    <servicio>.integration.js: tmdb, streamingAvailability, geoip, resend, smtp
+  integrations/    <servicio>.integration.js: tmdb, streamingAvailability, mdblist, geoip, resend, smtp
   emails/          plantillas de mail: layout.email.js (logo y nombre de la app) y <nombre>.email.js
   jobs/            <nombre>.job.js: syncAvailability, sendNotifications
   utils/           helpers técnicos genéricos, sin lógica de negocio: ttlCache, concurrencyLimiter

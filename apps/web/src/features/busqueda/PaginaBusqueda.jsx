@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ROL_PERSONA } from '@buscador/shared/constants';
 import { tieneFiltrosAvanzados } from '@buscador/shared/schemas';
+import { Container } from '../../components/ui/Container.jsx';
+import { HeroBand } from '../../components/ui/HeroBand.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { BackgroundGlow } from '../../components/ui/BackgroundGlow.jsx';
 import { erroresPorCampo } from '../../hooks/useZodForm.js';
 import { useBusqueda } from './useBusqueda.js';
 import { FILTROS_INICIALES, convertirFiltros, validarFiltros } from './busquedaReducer.js';
@@ -18,10 +20,8 @@ function obtenerBusquedaInicial(searchParams) {
     tipo: searchParams.get('tipo') ?? '',
     anio: searchParams.get('anio') ?? '',
     genero: searchParams.get('genero') ?? '',
-    actor: searchParams.get('actor') ?? '',
-    director: searchParams.get('director') ?? '',
-    actorNombre: '',
-    directorNombre: '',
+    persona: searchParams.get('persona') ?? '',
+    personaNombre: '',
     soloPropias: searchParams.get('propias') === 'true',
   };
   const validacion = validarFiltros(filtros, searchParams.get('pagina') ?? 1);
@@ -36,7 +36,7 @@ function obtenerBusquedaInicial(searchParams) {
   };
 }
 
-function crearSearchParams({ q, tipo, anio, genero, actor, director, soloPropias }, pagina) {
+function crearSearchParams({ q, tipo, anio, genero, persona, soloPropias }, pagina) {
   const params = new URLSearchParams();
   if (q.trim()) {
     params.set('q', q.trim());
@@ -50,11 +50,8 @@ function crearSearchParams({ q, tipo, anio, genero, actor, director, soloPropias
   if (genero) {
     params.set('genero', genero);
   }
-  if (actor) {
-    params.set('actor', actor);
-  }
-  if (director) {
-    params.set('director', director);
+  if (persona) {
+    params.set('persona', persona);
   }
   if (soloPropias) {
     params.set('propias', 'true');
@@ -69,8 +66,7 @@ function sinCriteriosBusqueda(filtros) {
     filtros.tipo ||
     filtros.anio ||
     filtros.genero ||
-    filtros.actor ||
-    filtros.director ||
+    filtros.persona ||
     filtros.soloPropias
   );
 }
@@ -214,13 +210,12 @@ export function PaginaBusqueda() {
     actualizarFiltro(event.target.name, event.target.value);
   }
 
-  function cambiarPersona(rol, persona, consulta = '') {
-    const nombre = rol === ROL_PERSONA.ACTOR ? 'actorNombre' : 'directorNombre';
-    const teniaSeleccion = Boolean(filtros[rol]);
+  function cambiarPersona(persona, consulta = '') {
+    const teniaSeleccion = Boolean(filtros.persona);
     const nextFiltros = {
       ...filtros,
-      [rol]: persona ? String(persona.id) : '',
-      [nombre]: persona?.nombre ?? consulta,
+      persona: persona ? String(persona.id) : '',
+      personaNombre: persona?.nombre ?? consulta,
     };
     setFiltros(nextFiltros);
 
@@ -234,13 +229,12 @@ export function PaginaBusqueda() {
     }
   }
 
-  function actualizarNombrePersona(rol, id, nombre) {
-    const nombreCampo = `${rol}Nombre`;
-    if (filtros[rol] !== String(id) || filtros[nombreCampo] === nombre) {
+  function actualizarNombrePersona(id, nombre) {
+    if (filtros.persona !== String(id) || filtros.personaNombre === nombre) {
       return;
     }
 
-    setFiltros({ ...filtros, [nombreCampo]: nombre });
+    setFiltros({ ...filtros, personaNombre: nombre });
   }
 
   function reiniciarBusquedaCompleta() {
@@ -299,57 +293,61 @@ export function PaginaBusqueda() {
 
   return (
     <>
-      <PageHeader
-        size="hero"
-        titulo="Una búsqueda. Todas tus plataformas."
-        descripcion="Buscá una película o serie y mirá en cuál plataforma la podés ver."
-        className="mb-8"
-      />
+      <HeroBand background={<BackgroundGlow />} contentClassName="space-y-8 pt-8 pb-10">
+        <PageHeader
+          size="hero"
+          titulo="Una búsqueda."
+          destacado="Todas tus plataformas."
+          descripcion="Buscá una película o serie y mirá en cuál plataforma la podés ver."
+        />
 
-      <FormularioBusqueda
-        filtros={filtros}
-        erroresFiltros={erroresFiltros}
-        isLoading={isLoading}
-        onChange={handleChange}
-        onSubmit={handleSubmit}
-        onCambiarPersona={cambiarPersona}
-        onCambiarNombrePersona={actualizarNombrePersona}
-        onLimpiarFiltros={limpiarFiltrosBusqueda}
-        onQuitarFiltro={(nombre) => actualizarFiltro(nombre, '')}
-        generos={generosBusqueda.generos}
-        isLoadingGeneros={generosBusqueda.isLoading}
-        errorGeneros={generosBusqueda.error}
-        generosCargados={generosBusqueda.cargado}
-        onCargarGeneros={generosBusqueda.cargar}
-        onReintentarGeneros={generosBusqueda.reintentar}
-      />
+        <FormularioBusqueda
+          filtros={filtros}
+          erroresFiltros={erroresFiltros}
+          isLoading={isLoading}
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+          onCambiarPersona={cambiarPersona}
+          onCambiarNombrePersona={actualizarNombrePersona}
+          onLimpiarFiltros={limpiarFiltrosBusqueda}
+          onQuitarFiltro={(nombre) => actualizarFiltro(nombre, '')}
+          generos={generosBusqueda.generos}
+          isLoadingGeneros={generosBusqueda.isLoading}
+          errorGeneros={generosBusqueda.error}
+          generosCargados={generosBusqueda.cargado}
+          onCargarGeneros={generosBusqueda.cargar}
+          onReintentarGeneros={generosBusqueda.reintentar}
+        />
+      </HeroBand>
 
-      <ResultadosBusqueda
-        resultados={resultados}
-        pagina={pagina}
-        totalPaginas={totalPaginas}
-        totalResultados={totalResultados}
-        verificacionIncompleta={verificacionIncompleta}
-        isLoading={isLoading}
-        isLoadingMore={isLoadingMore}
-        error={error}
-        hasSearched={hasSearched}
-        busquedaFiltrada={Boolean(ultimaBusqueda?.soloPropias)}
-        hayFiltrosAvanzados={tieneFiltrosAvanzados(ultimaBusqueda ?? {})}
-        tituloBuscado={ultimaBusqueda?.q ?? filtros.q.trim()}
-        onReintentar={() => buscar(ultimaBusqueda)}
-        onCargarMas={cargarMas}
-        onVerTodos={() => actualizarFiltro('soloPropias', false)}
-        acciones={
-          filtroPropias.visible ? (
-            <FiltroPlataformasPropias
-              filtro={filtroPropias}
-              activo={filtros.soloPropias}
-              onChange={(activo) => actualizarFiltro('soloPropias', activo)}
-            />
-          ) : null
-        }
-      />
+      <Container>
+        <ResultadosBusqueda
+          resultados={resultados}
+          pagina={pagina}
+          totalPaginas={totalPaginas}
+          totalResultados={totalResultados}
+          verificacionIncompleta={verificacionIncompleta}
+          isLoading={isLoading}
+          isLoadingMore={isLoadingMore}
+          error={error}
+          hasSearched={hasSearched}
+          busquedaFiltrada={Boolean(ultimaBusqueda?.soloPropias)}
+          hayFiltrosAvanzados={tieneFiltrosAvanzados(ultimaBusqueda ?? {})}
+          tituloBuscado={ultimaBusqueda?.q ?? filtros.q.trim()}
+          onReintentar={() => buscar(ultimaBusqueda)}
+          onCargarMas={cargarMas}
+          onVerTodos={() => actualizarFiltro('soloPropias', false)}
+          acciones={
+            filtroPropias.visible ? (
+              <FiltroPlataformasPropias
+                filtro={filtroPropias}
+                activo={filtros.soloPropias}
+                onChange={(activo) => actualizarFiltro('soloPropias', activo)}
+              />
+            ) : null
+          }
+        />
+      </Container>
     </>
   );
 }

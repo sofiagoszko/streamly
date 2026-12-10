@@ -1,9 +1,4 @@
-import { ROL_PERSONA } from '@buscador/shared/constants';
-import { ETIQUETAS_TIPO_TITULO } from './busqueda.constants.js';
-
-function etiquetaPersona(filtros, rol, prefijo) {
-  return `${prefijo}: ${filtros[`${rol}Nombre`] || `Persona ${filtros[rol]}`}`;
-}
+import { ETIQUETA_FILTRO_PERSONA, ETIQUETAS_TIPO_TITULO } from './busqueda.constants.js';
 
 export function listarFiltrosActivos(filtros, generos = []) {
   const activos = [];
@@ -18,17 +13,10 @@ export function listarFiltrosActivos(filtros, generos = []) {
     const genero = generos.find(({ id }) => String(id) === String(filtros.genero));
     activos.push({ clave: 'genero', etiqueta: `Género: ${genero?.nombre ?? filtros.genero}` });
   }
-  if (filtros.actor) {
+  if (filtros.persona) {
     activos.push({
-      clave: ROL_PERSONA.ACTOR,
-      etiqueta: etiquetaPersona(filtros, ROL_PERSONA.ACTOR, 'Actor'),
-      esPersona: true,
-    });
-  }
-  if (filtros.director) {
-    activos.push({
-      clave: ROL_PERSONA.DIRECTOR,
-      etiqueta: etiquetaPersona(filtros, ROL_PERSONA.DIRECTOR, 'Director'),
+      clave: 'persona',
+      etiqueta: `${ETIQUETA_FILTRO_PERSONA}: ${filtros.personaNombre || `Persona ${filtros.persona}`}`,
       esPersona: true,
     });
   }

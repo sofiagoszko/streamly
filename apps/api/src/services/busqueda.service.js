@@ -1,12 +1,11 @@
-import {
-  GENEROS_BUSQUEDA,
-  PAGINA_MAXIMA,
-  ROL_PERSONA,
-  TIPO_TITULO,
-} from '@buscador/shared/constants';
+import { GENEROS_BUSQUEDA, PAGINA_MAXIMA, TIPO_TITULO } from '@buscador/shared/constants';
 import { tieneFiltrosAvanzados } from '@buscador/shared/schemas';
 import { z } from 'zod';
-import { TMDB_CONFIG } from '../config/tmdb.config.js';
+import {
+  DEPARTAMENTOS_PERSONA_BUSQUEDA,
+  JOB_DIRECTOR_TMDB,
+  TMDB_CONFIG,
+} from '../config/tmdb.config.js';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import {
   creditosPersonaSchema,
@@ -28,23 +27,25 @@ const respuestaPersonasSchema = z.object({
 
 const generosPorId = new Map(GENEROS_BUSQUEDA.map((genero) => [genero.id, genero]));
 
-function personasDeFiltros(filtros) {
-  return [
-    ...(filtros.actor === undefined ? [] : [{ personaId: filtros.actor, rol: ROL_PERSONA.ACTOR }]),
-    ...(filtros.director === undefined
-      ? []
-      : [{ personaId: filtros.director, rol: ROL_PERSONA.DIRECTOR }]),
-  ];
+function esDirector(credito) {
+  return (
+    (credito.puesto ?? credito.job)?.toLocaleLowerCase('en') ===
+    JOB_DIRECTOR_TMDB.toLocaleLowerCase('en')
+  );
 }
 
-function esCreditoDeRol(creditos, rol) {
-  if (rol === ROL_PERSONA.ACTOR) {
-    return creditos.cast;
+function creditosDePersona(creditos) {
+  const porTitulo = new Map();
+  for (const credito of [...creditos.cast, ...creditos.crew.filter(esDirector)]) {
+    if (!porTitulo.has(credito.tmdbId)) {
+      porTitulo.set(credito.tmdbId, credito);
+    }
   }
+  return [...porTitulo.values()];
+}
 
-  return creditos.crew.filter(
-    (credito) => (credito.puesto ?? credito.job)?.toLocaleLowerCase('en') === 'director',
-  );
+function tieneCreditos(creditos) {
+  return creditos.cast.length > 0 || creditos.crew.some(esDirector);
 }
 
 function tieneGenero(item, generoIds) {
@@ -59,27 +60,29 @@ function obtenerGeneroIds(filtros, tipo) {
   return generosPorId.get(filtros.genero).tmdbIds[tipo];
 }
 
-async function obtenerCreditosDePersona({ personaId, rol, tipo }) {
+async function obtenerCreditosDePersona({ personaId, tipo }) {
   const respuesta = validateExternalResponse(
     creditosPersonaSchema,
     await tmdbIntegration.obtenerCreditosPersona({ personaId, tipo }),
   );
 
-  return esCreditoDeRol(respuesta, rol);
+  return creditosDePersona(respuesta);
 }
 
 async function normalizarRespuestaFiltrada(respuestaExterna, tipo, filtros, generoIds) {
   const respuesta = validateExternalResponse(respuestaTmdbBusquedaSchema, respuestaExterna);
-  const personas = personasDeFiltros(filtros);
-  const creditos = await Promise.all(
-    personas.map(async ({ personaId, rol }) => {
-      const resultados = await obtenerCreditosDePersona({ personaId, rol, tipo });
-      return new Set(resultados.map(({ tmdbId }) => tmdbId));
-    }),
-  );
+  const idsDePersona =
+    filtros.persona === undefined
+      ? null
+      : new Set(
+          (await obtenerCreditosDePersona({ personaId: filtros.persona, tipo })).map(
+            ({ tmdbId }) => tmdbId,
+          ),
+        );
 
   const resultados = respuesta.resultados.filter(
-    (item) => tieneGenero(item, generoIds) && creditos.every((ids) => ids.has(item.tmdbId)),
+    (item) =>
+      tieneGenero(item, generoIds) && (idsDePersona === null || idsDePersona.has(item.tmdbId)),
   );
 
   return { ...respuesta, resultados };
@@ -95,30 +98,15 @@ function crearRespuestaVacia(tipo, pagina) {
   };
 }
 
-async function buscarSinTextoConPersonas(filtros, tipo, generoIds) {
-  const personas = personasDeFiltros(filtros);
-  const creditosPorPersona = await Promise.all(
-    personas.map((persona) => obtenerCreditosDePersona({ ...persona, tipo })),
-  );
-  const idsRequeridos = creditosPorPersona
-    .slice(1)
-    .map((creditos) => new Set(creditos.map(({ tmdbId }) => tmdbId)));
-  const titulos = new Map();
-
-  for (const credito of creditosPorPersona[0]) {
-    if (idsRequeridos.some((ids) => !ids.has(credito.tmdbId))) {
-      continue;
-    }
-    if (
-      (filtros.anio !== undefined && parseYear(credito.fecha) !== filtros.anio) ||
-      !tieneGenero(credito, generoIds)
-    ) {
-      continue;
-    }
-    titulos.set(credito.tmdbId, credito);
-  }
-
-  const resultadosOrdenados = [...titulos.values()].sort((a, b) => b.relevancia - a.relevancia);
+async function buscarSinTextoConPersona(filtros, tipo, generoIds) {
+  const creditos = await obtenerCreditosDePersona({ personaId: filtros.persona, tipo });
+  const resultadosOrdenados = creditos
+    .filter(
+      (credito) =>
+        (filtros.anio === undefined || parseYear(credito.fecha) === filtros.anio) &&
+        tieneGenero(credito, generoIds),
+    )
+    .sort((a, b) => b.relevancia - a.relevancia);
   const totalPaginas = Math.min(
     PAGINA_MAXIMA,
     Math.ceil(resultadosOrdenados.length / TMDB_CONFIG.RESULTADOS_POR_PAGINA),
@@ -139,8 +127,8 @@ async function buscarTipoPagina(filtros, tipo, pagina) {
     return crearRespuestaVacia(tipo, pagina);
   }
 
-  if (!filtros.q.trim() && personasDeFiltros(filtros).length > 0) {
-    return buscarSinTextoConPersonas({ ...filtros, pagina }, tipo, generoIds);
+  if (!filtros.q.trim() && filtros.persona !== undefined) {
+    return buscarSinTextoConPersona({ ...filtros, pagina }, tipo, generoIds);
   }
 
   const respuestaExterna = filtros.q.trim()
@@ -229,20 +217,21 @@ export async function listarGeneros() {
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-function tieneCreditoDeRol(creditos, rol) {
-  return esCreditoDeRol(creditos, rol).length > 0;
-}
-
-async function verificarRolPersona(personaId, rol) {
+async function actuaODirige(personaId) {
   const creditos = validateExternalResponse(
     respuestaCreditosCombinadosSchema,
     await tmdbIntegration.obtenerCreditosCombinados({ personaId }),
   );
-  return tieneCreditoDeRol(creditos, rol);
+  return tieneCreditos(creditos);
 }
 
-export async function buscarPersonas({ q, rol }) {
-  const departamento = rol === ROL_PERSONA.ACTOR ? 'acting' : 'directing';
+function esDepartamentoBuscado(persona) {
+  return DEPARTAMENTOS_PERSONA_BUSQUEDA.includes(
+    persona.departamentoConocido?.toLocaleLowerCase('en'),
+  );
+}
+
+export async function buscarPersonas({ q }) {
   const personas = [];
   const idsIncluidos = new Set();
   let personasSecundariasValidadas = 0;
@@ -260,9 +249,7 @@ export async function buscarPersonas({ q, rol }) {
     );
     totalPaginas = respuesta.totalPaginas;
 
-    const candidatasPrincipales = respuesta.resultados.filter(
-      (persona) => persona.departamentoConocido?.toLocaleLowerCase('en') === departamento,
-    );
+    const candidatasPrincipales = respuesta.resultados.filter(esDepartamentoBuscado);
     const idsPrincipalesNuevos = new Set(
       candidatasPrincipales.map(({ id }) => id).filter((id) => !idsIncluidos.has(id)),
     );
@@ -289,7 +276,7 @@ export async function buscarPersonas({ q, rol }) {
         Math.min(inicio + TMDB_CONFIG.TAMANIO_LOTE_CREDITOS_PERSONAS, cantidadAValidar),
       );
       const elegibles = await Promise.all(
-        lote.map(async ({ id }) => ((await verificarRolPersona(id, rol)) ? id : null)),
+        lote.map(async ({ id }) => ((await actuaODirige(id)) ? id : null)),
       );
       elegibles.filter((id) => id !== null).forEach((id) => validadasSecundarias.add(id));
       personasSecundariasValidadas += lote.length;
@@ -300,9 +287,9 @@ export async function buscarPersonas({ q, rol }) {
     }
 
     for (const persona of respuesta.resultados) {
-      const esDelRolBuscado =
+      const esElegible =
         candidatasPrincipales.includes(persona) || validadasSecundarias.has(persona.id);
-      if (!esDelRolBuscado || idsIncluidos.has(persona.id)) {
+      if (!esElegible || idsIncluidos.has(persona.id)) {
         continue;
       }
 
@@ -318,14 +305,14 @@ export async function buscarPersonas({ q, rol }) {
   return personas;
 }
 
-export async function obtenerPersona({ id, rol }) {
+export async function obtenerPersona({ id }) {
   const persona = validateExternalResponse(
     personaSchema,
     await tmdbIntegration.obtenerPersona({ personaId: id }),
   );
 
-  if (!(await verificarRolPersona(id, rol))) {
-    throw new NotFoundError('No se encontró una persona con ese rol');
+  if (!(await actuaODirige(id))) {
+    throw new NotFoundError('No se encontró un actor o director con ese identificador');
   }
 
   return { id: persona.id, nombre: persona.nombre, fotoUrl: persona.fotoUrl };

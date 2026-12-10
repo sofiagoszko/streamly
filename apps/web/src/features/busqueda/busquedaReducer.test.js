@@ -51,10 +51,8 @@ describe('obtenerEstadoInicial', () => {
       tipo: 'pelicula',
       anio: '2021',
       genero: '',
-      actor: '',
-      actorNombre: '',
-      director: '',
-      directorNombre: '',
+      persona: '',
+      personaNombre: '',
       soloPropias: false,
     });
     expect(estado.resultados).toEqual([]);
@@ -87,8 +85,7 @@ describe('prepararFiltros y convertirFiltros', () => {
       tipo: undefined,
       anio: undefined,
       genero: undefined,
-      actor: undefined,
-      director: undefined,
+      persona: undefined,
       pagina: 1,
     });
   });
@@ -99,8 +96,7 @@ describe('prepararFiltros y convertirFiltros', () => {
       tipo: '',
       anio: '2021',
       genero: '',
-      actor: '',
-      director: '',
+      persona: '',
     });
   });
 
@@ -110,25 +106,21 @@ describe('prepararFiltros y convertirFiltros', () => {
       tipo: undefined,
       anio: undefined,
       genero: undefined,
-      actor: undefined,
-      director: undefined,
+      persona: undefined,
       pagina: 2,
     });
   });
 
   it('valida los identificadores opcionales de filtros avanzados', () => {
-    expect(
-      validarFiltros({ q: 'Dune', genero: 'drama', actor: '6193', director: '525' }).data,
-    ).toEqual({
+    expect(validarFiltros({ q: 'Dune', genero: 'drama', persona: '6193' }).data).toEqual({
       q: 'Dune',
       tipo: undefined,
       anio: undefined,
       genero: 'drama',
-      actor: 6193,
-      director: 525,
+      persona: 6193,
       pagina: 1,
     });
-    expect(validarFiltros({ q: 'Dune', actor: 'invalido' }).success).toBe(false);
+    expect(validarFiltros({ q: 'Dune', persona: 'invalido' }).success).toBe(false);
   });
 
   it('permite buscar sin texto cuando hay otro filtro seleccionado', () => {

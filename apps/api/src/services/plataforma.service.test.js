@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import { ExternalServiceError } from '../errors/index.js';
 import { NETFLIX } from '../test/fixtures.js';
-import { obtenerPlataformasDelUsuarioPorTitulo } from './usuarioPlataforma.service.js';
+import { obtenerPlataformasPorTitulo } from './plataforma.service.js';
 
 vi.mock('../integrations/tmdb.integration.js', () => ({ obtenerOfertas: vi.fn() }));
+vi.mock('../repositories/plataforma.repository.js', () => ({}));
+vi.mock('../repositories/usuarioPlataforma.repository.js', () => ({}));
 
 const DISNEY = { ...NETFLIX, id: 3, tmdbProviderId: 337, nombre: 'Disney Plus' };
 const PLATAFORMAS = [NETFLIX, DISNEY];
@@ -23,8 +25,8 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
-  it('devuelve las plataformas del usuario con suscripción, gratis o con anuncios', async () => {
+describe('obtenerPlataformasPorTitulo', () => {
+  it('devuelve las plataformas pedidas con suscripción, gratis o con anuncios', async () => {
     tmdbIntegration.obtenerOfertas.mockResolvedValue(
       ofertasPorRegion([
         { tmdbProviderId: 8, tipoOferta: 'suscripcion' },
@@ -32,7 +34,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
       ]),
     );
 
-    const [disponibilidad] = await obtenerPlataformasDelUsuarioPorTitulo({
+    const [disponibilidad] = await obtenerPlataformasPorTitulo({
       titulos: [DUNE],
       region: 'AR',
       plataformas: PLATAFORMAS,
@@ -53,7 +55,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
       ]),
     );
 
-    const [disponibilidad] = await obtenerPlataformasDelUsuarioPorTitulo({
+    const [disponibilidad] = await obtenerPlataformasPorTitulo({
       titulos: [DUNE],
       region: 'AR',
       plataformas: PLATAFORMAS,
@@ -62,7 +64,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
     expect(disponibilidad.plataformas).toEqual([]);
   });
 
-  it('usa solo las ofertas de la región del usuario', async () => {
+  it('usa solo las ofertas de la región pedida', async () => {
     tmdbIntegration.obtenerOfertas.mockResolvedValue({
       MX: {
         enlaceTmdb: null,
@@ -70,7 +72,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
       },
     });
 
-    const [disponibilidad] = await obtenerPlataformasDelUsuarioPorTitulo({
+    const [disponibilidad] = await obtenerPlataformasPorTitulo({
       titulos: [DUNE],
       region: 'AR',
       plataformas: PLATAFORMAS,
@@ -79,12 +81,12 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
     expect(disponibilidad).toEqual({ verificado: true, plataformas: [] });
   });
 
-  it('ignora plataformas que el usuario no tiene', async () => {
+  it('ignora las plataformas que no se pidieron', async () => {
     tmdbIntegration.obtenerOfertas.mockResolvedValue(
       ofertasPorRegion([{ tmdbProviderId: 350, tipoOferta: 'suscripcion' }]),
     );
 
-    const [disponibilidad] = await obtenerPlataformasDelUsuarioPorTitulo({
+    const [disponibilidad] = await obtenerPlataformasPorTitulo({
       titulos: [DUNE],
       region: 'AR',
       plataformas: PLATAFORMAS,
@@ -100,7 +102,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
       ]),
     );
 
-    const [disponibilidad] = await obtenerPlataformasDelUsuarioPorTitulo({
+    const [disponibilidad] = await obtenerPlataformasPorTitulo({
       titulos: [DUNE],
       region: 'AR',
       plataformas: [NETFLIX, { ...DISNEY, logoPath: '/disney-propio.jpg' }],
@@ -116,7 +118,7 @@ describe('obtenerPlataformasDelUsuarioPorTitulo', () => {
       .mockRejectedValueOnce(new ExternalServiceError('TMDB', new Error('caída')))
       .mockResolvedValueOnce(ofertasPorRegion([{ tmdbProviderId: 8, tipoOferta: 'suscripcion' }]));
 
-    const disponibilidades = await obtenerPlataformasDelUsuarioPorTitulo({
+    const disponibilidades = await obtenerPlataformasPorTitulo({
       titulos: [DUNE, MATRIX],
       region: 'AR',
       plataformas: PLATAFORMAS,

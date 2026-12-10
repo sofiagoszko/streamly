@@ -29,6 +29,11 @@ export function createTtlCache({ ttlMs, maxEntries, now = () => Date.now() }) {
     return entry.value;
   }
 
+  function has(key) {
+    const entry = entries.get(key);
+    return Boolean(entry) && entry.expiresAt > now();
+  }
+
   function set(key, value) {
     removeExpired();
     entries.delete(key);
@@ -71,6 +76,7 @@ export function createTtlCache({ ttlMs, maxEntries, now = () => Date.now() }) {
 
   return {
     get,
+    has,
     set,
     getOrSet,
     get size() {

@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { ChipRadioGroup } from '../../components/ui/ChipRadioGroup.jsx';
 import { SeccionPlegable } from '../../components/ui/SeccionPlegable.jsx';
-import { LanguagesIcon } from '../../components/ui/icons.jsx';
 import { LogoPlataforma } from '../plataformas/LogoPlataforma.jsx';
 import { ListaIdiomas } from './ListaIdiomas.jsx';
 import { obtenerIdiomaPreferido, unirIdiomasPorPlataforma } from './idiomas.js';
@@ -31,8 +30,8 @@ export function IdiomasDisponibles({ ofertas, regionConIdiomas }) {
     <SeccionPlegable
       titulo="Idiomas disponibles"
       resumen="Audio y subtítulos de cada plataforma"
-      nivelTitulo="h3"
-      icono={LanguagesIcon}
+      nivelTitulo="h2"
+      variante="divisor"
       plegableEnEscritorio
     >
       {elegida && (

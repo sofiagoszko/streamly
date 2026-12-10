@@ -1,37 +1,30 @@
-import { Card } from '../../components/ui/Card.jsx';
+import { Container } from '../../components/ui/Container.jsx';
 import { Skeleton } from '../../components/ui/Skeleton.jsx';
+import { GRILLA_HERO_CLASS_NAME, POSTER_HERO_CLASS_NAME } from './detalle.constants.js';
 
 export function DetalleTituloCargando() {
   return (
-    <section className="space-y-8">
+    <Container className="space-y-6 pt-6 pb-8 md:pt-8">
       <p role="status" aria-live="polite" className="sr-only">
         Cargando detalle del título...
       </p>
       <Skeleton className="h-5 w-40" />
-      <Card
-        aria-hidden="true"
-        padding="lg"
-        elevated
-        className="grid gap-8 md:grid-cols-[minmax(12rem,18rem)_1fr]"
-      >
-        <Skeleton shape="block" className="mx-auto aspect-2/3 w-full max-w-xs" />
+      <div aria-hidden="true" className={GRILLA_HERO_CLASS_NAME}>
+        <Skeleton shape="block" className={POSTER_HERO_CLASS_NAME} />
         <div className="space-y-5">
           <Skeleton shape="pill" className="h-6 w-16" />
           <Skeleton className="h-10 w-2/3" />
-          <Skeleton className="h-11 w-52" />
-          <div className="grid max-w-md grid-cols-2 gap-4">
-            <Skeleton shape="block" className="h-20" />
-            <Skeleton shape="block" className="h-20" />
-          </div>
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
-          <div className="flex gap-3">
-            <Skeleton shape="block" className="size-12" />
-            <Skeleton shape="block" className="size-12" />
-            <Skeleton shape="block" className="size-12" />
+          <div className="flex gap-6">
+            <Skeleton shape="block" className="h-14 w-20" />
+            <Skeleton shape="block" className="h-14 w-20" />
+            <Skeleton shape="block" className="h-14 w-20" />
           </div>
         </div>
-      </Card>
-    </section>
+      </div>
+    </Container>
   );
 }

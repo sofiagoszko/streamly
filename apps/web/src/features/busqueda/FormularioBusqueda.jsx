@@ -2,6 +2,7 @@ import { useCallback, useId, useState } from 'react';
 import { tieneFiltrosAvanzados } from '@buscador/shared/schemas';
 import { FormError } from '../../components/ui/FormError.jsx';
 import { BarraBusqueda } from './BarraBusqueda.jsx';
+import { CajaBusqueda } from './CajaBusqueda.jsx';
 import { FiltrosActivos } from './FiltrosActivos.jsx';
 import { listarFiltrosActivos } from './filtrosActivos.js';
 import { PanelFiltros } from './PanelFiltros.jsx';
@@ -36,8 +37,7 @@ export function FormularioBusqueda({
     filtros.anio ||
     filtros.soloPropias ||
     hayFiltrosAvanzados ||
-    filtros.actorNombre.trim() ||
-    filtros.directorNombre.trim(),
+    filtros.personaNombre.trim(),
   );
   const hayFiltrosSinTitulo = Boolean(
     filtros.tipo || filtros.anio || filtros.soloPropias || hayFiltrosAvanzados,
@@ -59,15 +59,15 @@ export function FormularioBusqueda({
 
   function quitarFiltro({ clave, esPersona }) {
     if (esPersona) {
-      onCambiarPersona(clave, null, '');
+      onCambiarPersona(null, '');
       return;
     }
     onQuitarFiltro(clave);
   }
 
   return (
-    <div className="mb-10 space-y-4">
-      <form noValidate aria-label="Buscar títulos" className="space-y-3" onSubmit={enviar}>
+    <form noValidate aria-label="Buscar títulos" className="space-y-3" onSubmit={enviar}>
+      <CajaBusqueda abierta={filtrosAbiertos}>
         <BarraBusqueda
           titulo={filtros.q}
           tituloRequerido={!hayFiltrosSinTitulo}
@@ -78,14 +78,6 @@ export function FormularioBusqueda({
           panelFiltrosId={panelFiltrosId}
           onAlternarFiltros={() => setFiltrosAbiertos((abiertos) => !abiertos)}
         />
-        <FormError>{errorGeneral}</FormError>
-        {hayFiltrosParaLimpiar && (
-          <FiltrosActivos
-            filtros={filtrosActivos}
-            onQuitar={quitarFiltro}
-            onLimpiar={onLimpiarFiltros}
-          />
-        )}
         <PanelFiltros
           id={panelFiltrosId}
           abierto={filtrosAbiertos}
@@ -104,8 +96,17 @@ export function FormularioBusqueda({
           onCambiarPersona={onCambiarPersona}
           onCambiarNombrePersona={onCambiarNombrePersona}
           onErrorPersona={abrirFiltros}
+          onLimpiar={onLimpiarFiltros}
         />
-      </form>
-    </div>
+      </CajaBusqueda>
+      <FormError>{errorGeneral}</FormError>
+      {hayFiltrosParaLimpiar && !filtrosAbiertos && (
+        <FiltrosActivos
+          filtros={filtrosActivos}
+          onQuitar={quitarFiltro}
+          onLimpiar={onLimpiarFiltros}
+        />
+      )}
+    </form>
   );
 }

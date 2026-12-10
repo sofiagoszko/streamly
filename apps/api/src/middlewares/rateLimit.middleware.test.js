@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_IPS_REGISTRADAS } from '../config/rateLimit.config.js';
 import { rateLimit } from './rateLimit.middleware.js';
 
 afterEach(() => vi.useRealTimers());
@@ -67,5 +68,23 @@ describe('rateLimit', () => {
     expect(next).toHaveBeenNthCalledWith(1);
     expect(next).toHaveBeenNthCalledWith(2);
     expect(next).toHaveBeenNthCalledWith(3, expect.objectContaining({ status: 429 }));
+  });
+
+  it('con ventanas largas sin vencer descarta las IPs más viejas al superar el máximo registrado', () => {
+    const middleware = rateLimit({ maxRequests: 1, windowMs: 24 * 60 * 60_000 });
+    const res = { setHeader: vi.fn() };
+    const next = vi.fn();
+    const ip = (indice) => ({ ip: `10.0.${Math.floor(indice / 256)}.${indice % 256}`, socket: {} });
+
+    for (let indice = 0; indice <= MAX_IPS_REGISTRADAS; indice += 1) {
+      middleware(ip(indice), res, next);
+    }
+    next.mockClear();
+
+    middleware(ip(MAX_IPS_REGISTRADAS), res, next);
+    middleware(ip(0), res, next);
+
+    expect(next).toHaveBeenNthCalledWith(1, expect.objectContaining({ status: 429 }));
+    expect(next).toHaveBeenNthCalledWith(2);
   });
 });
