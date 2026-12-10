@@ -12,6 +12,7 @@ import * as sincronizacionRepository from '../repositories/sincronizacion.reposi
 import * as tituloRepository from '../repositories/titulo.repository.js';
 import { claveOferta } from '../models/disponibilidad.model.js';
 import { getUtcDayWindow } from '../utils/date.js';
+import { uniqueLanguageCodes } from '../utils/languageCode.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 import { esDeepLinkDePlataforma } from './deepLink.validator.js';
 
@@ -118,8 +119,8 @@ function elegirDatosOferta({ plataforma, tipoOferta }, opciones) {
 
   return {
     deepLink: coincidentes[0]?.deepLink ?? null,
-    audios: [...new Set(coincidentes.flatMap((opcion) => opcion.audios ?? []))],
-    subtitulos: [...new Set(coincidentes.flatMap((opcion) => opcion.subtitulos ?? []))],
+    audios: uniqueLanguageCodes(coincidentes.flatMap((opcion) => opcion.audios ?? [])),
+    subtitulos: uniqueLanguageCodes(coincidentes.flatMap((opcion) => opcion.subtitulos ?? [])),
   };
 }
 
@@ -159,7 +160,6 @@ function estanCompletos(guardados, enlazables) {
   );
 }
 
-// Los idiomas de todos los guardados ya se consultaron ('{}' cuenta como consultado).
 function tienenIdiomas(guardados) {
   return [...guardados.values()].every(
     ({ audios, subtitulos }) => Array.isArray(audios) && Array.isArray(subtitulos),
@@ -273,8 +273,13 @@ export async function agregarDeepLinks({ tipo, tmdbId, region, ofertas }) {
  */
 export async function agregarDeepLinksGuardados({ tipo, tmdbId, region, ofertas }) {
   const enlazables = listarOfertasEnlazables(ofertas);
-  const datosPorOferta =
-    enlazables.length === 0 ? new Map() : await leerVigentes({ tipo, tmdbId, region, enlazables });
+  if (enlazables.length === 0) {
+    return asignarDeepLinks(ofertas, { datosPorOferta: new Map(), idiomasDisponibles: true });
+  }
 
-  return asignarDeepLinks(ofertas, { datosPorOferta, idiomasDisponibles: false });
+  const guardados = await leerVigentes({ tipo, tmdbId, region, enlazables });
+  return asignarDeepLinks(ofertas, {
+    datosPorOferta: guardados,
+    idiomasDisponibles: estanCompletos(guardados, enlazables) && tienenIdiomas(guardados),
+  });
 }

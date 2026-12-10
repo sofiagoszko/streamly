@@ -29,9 +29,15 @@ describe('streamingAvailability.integration', () => {
     const fetchMock = responder({ ar: ofertas });
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(obtenerOfertas({ tipo: 'pelicula', tmdbId: 1, region: 'AR' })).resolves.toEqual(
-      ofertas,
-    );
+    await expect(obtenerOfertas({ tipo: 'pelicula', tmdbId: 1, region: 'AR' })).resolves.toEqual([
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: [],
+        subtitulos: [],
+      },
+    ]);
 
     const [url, opciones] = fetchMock.mock.calls[0];
     expect(url.pathname).toBe('/shows/movie/1');
@@ -41,6 +47,34 @@ describe('streamingAvailability.integration', () => {
       'X-RapidAPI-Key': 'clave-prueba',
       'X-RapidAPI-Host': 'streaming-availability.p.rapidapi.com',
     });
+  });
+
+  it('devuelve al job las ofertas con un enlace que no es http(s) sin deep link y descarta los tipos desconocidos', async () => {
+    vi.stubGlobal(
+      'fetch',
+      responder({
+        ar: [
+          {
+            service: { id: 'netflix' },
+            type: 'subscription',
+            link: 'ftp://www.netflix.com/title/1',
+            audios: [{ language: 'spa' }, { language: 'und' }],
+            subtitles: 'formato inesperado',
+          },
+          { service: { id: 'netflix' }, type: 'addon', link: 'https://www.netflix.com/title/1' },
+        ],
+      }),
+    );
+
+    await expect(obtenerOfertas({ tipo: 'pelicula', tmdbId: 1, region: 'AR' })).resolves.toEqual([
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: null,
+        audios: ['es'],
+        subtitulos: [],
+      },
+    ]);
   });
 
   it('usa la ruta de series y devuelve una lista vacía si no hay ofertas', async () => {

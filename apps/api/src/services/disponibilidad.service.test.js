@@ -5,8 +5,7 @@ const envMock = vi.hoisted(() => ({
 }));
 
 vi.mock('../config/env.config.js', () => envMock);
-vi.mock('../integrations/streamingAvailability.integration.js', async (importOriginal) => ({
-  extraerIdiomas: (await importOriginal()).extraerIdiomas,
+vi.mock('../integrations/streamingAvailability.integration.js', () => ({
   obtenerOfertas: vi.fn(),
 }));
 vi.mock('../repositories/disponibilidad.repository.js', () => ({
@@ -136,16 +135,18 @@ describe('sincronizarDisponibilidad', () => {
     ]);
     streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
       {
-        service: { id: 'netflix' },
-        type: 'subscription',
-        link: 'https://www.netflix.com/title/1',
-        audios: [{ language: 'spa' }, { language: 'eng' }],
-        subtitles: [{ locale: { language: 'spa' } }],
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
       {
-        service: { id: 'disney' },
-        type: 'subscription',
-        link: 'https://www.disneyplus.com/movies/1',
+        servicio: 'disney',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.disneyplus.com/movies/1',
+        audios: [],
+        subtitulos: [],
       },
     ]);
     disponibilidadRepository.listarPorTituloYRegion.mockResolvedValue([
@@ -232,18 +233,18 @@ describe('sincronizarDisponibilidad', () => {
   it('une los idiomas de las opciones repetidas de una misma plataforma y tipo de oferta', async () => {
     streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
       {
-        service: { id: 'netflix' },
-        type: 'subscription',
-        link: 'https://www.netflix.com/title/1',
-        audios: [{ language: 'spa' }],
-        subtitles: [{ locale: { language: 'eng' } }],
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['es'],
+        subtitulos: ['en'],
       },
       {
-        service: { id: 'netflix' },
-        type: 'subscription',
-        link: 'https://www.netflix.com/title/1',
-        audios: [{ language: 'eng' }, { language: 'und' }],
-        subtitles: 'formato inesperado',
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['en', 'es'],
+        subtitulos: [],
       },
     ]);
 
@@ -256,8 +257,20 @@ describe('sincronizarDisponibilidad', () => {
 
   it('guarda la oferta sin deep link si el enlace no es de la plataforma o no es https', async () => {
     streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
-      { service: { id: 'netflix' }, type: 'subscription', link: 'https://otro-sitio.com/1' },
-      { service: { id: 'disney' }, type: 'subscription', link: 'http://www.disneyplus.com/1' },
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://otro-sitio.com/1',
+        audios: [],
+        subtitulos: [],
+      },
+      {
+        servicio: 'disney',
+        tipoOferta: 'suscripcion',
+        deepLink: 'http://www.disneyplus.com/1',
+        audios: [],
+        subtitulos: [],
+      },
     ]);
 
     await sincronizarDisponibilidad({ ahora: AHORA });

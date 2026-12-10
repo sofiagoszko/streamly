@@ -21,7 +21,7 @@ function normalizarIdiomas(items, extraerCodigo) {
   return Array.isArray(items) ? uniqueLanguageCodes(items.map(extraerCodigo)) : [];
 }
 
-export function extraerIdiomas(opcion) {
+function extraerIdiomas(opcion) {
   return {
     audios: normalizarIdiomas(opcion?.audios, (audio) => audio?.language),
     subtitulos: normalizarIdiomas(
@@ -29,6 +29,20 @@ export function extraerIdiomas(opcion) {
       (subtitulo) => subtitulo?.locale?.language ?? subtitulo?.language,
     ),
   };
+}
+
+function normalizarOpcion(opcion) {
+  const servicio = opcion?.service?.id;
+  return {
+    servicio: typeof servicio === 'string' ? servicio : null,
+    tipoOferta: TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[opcion?.type] ?? null,
+    deepLink: httpUrlSchema.safeParse(opcion?.link).data ?? null,
+    ...extraerIdiomas(opcion),
+  };
+}
+
+function esOfertaReconocida({ servicio, tipoOferta }) {
+  return Boolean(servicio && tipoOferta);
 }
 
 async function consultar({ tipo, tmdbId, region }) {
@@ -70,24 +84,14 @@ function normalizarOpciones(response, region) {
   }
 
   return opciones
-    .map((opcion) => {
-      const servicio = opcion?.service?.id;
-      const tipoOferta = TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[opcion?.type];
-      const deepLink = httpUrlSchema.safeParse(opcion?.link).data;
-
-      return typeof servicio === 'string' && tipoOferta && deepLink
-        ? {
-            servicio,
-            tipoOferta,
-            deepLink,
-            ...extraerIdiomas(opcion),
-          }
-        : null;
-    })
-    .filter(Boolean);
+    .map(normalizarOpcion)
+    .filter((opcion) => esOfertaReconocida(opcion) && opcion.deepLink);
 }
 
-/** Devuelve las ofertas de Streaming Availability para el job de sincronización. */
+/**
+ * Ofertas para el job de sincronización: [{ servicio, tipoOferta, deepLink, audios, subtitulos }].
+ * deepLink es null si el enlace no es http(s).
+ */
 export function obtenerOfertas({ tipo, tmdbId, region }) {
   return limitarConcurrencia(async () => {
     const response = await consultar({ tipo, tmdbId, region });
@@ -100,7 +104,9 @@ export function obtenerOfertas({ tipo, tmdbId, region }) {
       response,
       SERVICE,
     );
-    return resultado.streamingOptions[region.toLowerCase()] ?? [];
+    return (resultado.streamingOptions[region.toLowerCase()] ?? [])
+      .map(normalizarOpcion)
+      .filter(esOfertaReconocida);
   });
 }
 

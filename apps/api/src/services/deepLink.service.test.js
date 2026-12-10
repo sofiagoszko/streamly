@@ -567,6 +567,44 @@ describe('agregarDeepLinksGuardados', () => {
     ]);
   });
 
+  it('devuelve los idiomas guardados cuando están todas las plataformas con idiomas', async () => {
+    guardados(
+      [1, ENLACE_NETFLIX, new Date(), ['es'], ['en']],
+      [2, ENLACE_PRIME, new Date(), [], []],
+    );
+
+    const resultado = await agregarDeepLinksGuardados(consulta());
+
+    expectSinConsultarProveedor();
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Netflix', audios: ['es'], subtitulos: ['en'] }),
+      expect.objectContaining({ nombre: 'Amazon Prime Video', audios: [], subtitulos: [] }),
+    ]);
+  });
+
+  it('devuelve idiomas vacíos sin leer la base si ninguna plataforma tiene deep links', async () => {
+    const resultado = await agregarDeepLinksGuardados(
+      consulta([{ tipoOferta: 'suscripcion', plataformas: [SIN_SERVICIO] }]),
+    );
+
+    expectSinConsultarProveedor();
+    expect(disponibilidadRepository.listarPorTituloYRegion).not.toHaveBeenCalled();
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Plataforma local', audios: [], subtitulos: [] }),
+    ]);
+  });
+
+  it('devuelve los idiomas en null si falta el guardado de alguna plataforma', async () => {
+    guardados([1, ENLACE_NETFLIX, new Date(), ['es'], ['en']]);
+
+    const resultado = await agregarDeepLinksGuardados(consulta());
+
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Netflix', audios: null, subtitulos: null }),
+      expect.objectContaining({ nombre: 'Amazon Prime Video', audios: null, subtitulos: null }),
+    ]);
+  });
+
   it('devuelve los guardados aunque falten los de otras plataformas', async () => {
     guardados([1, ENLACE_NETFLIX]);
 
