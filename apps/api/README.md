@@ -28,3 +28,26 @@ del usuario, la sincronización deja un aviso pendiente por plataforma. El job
 `RESEND_API_KEY` y `RESEND_FROM`. Si un envío falla se reintenta en las ejecuciones siguientes,
 hasta 3 veces; si Resend responde que se llegó al límite de envíos, los mails que faltan quedan
 para la próxima hora. Para ejecutarlo manualmente: `npm run job -w apps/api -- sendNotifications`.
+
+## Despliegue en Vercel
+
+La web y la API van en un mismo proyecto de Vercel, con la raíz del repo como Root Directory.
+`vercel.json` compila la web y manda `/api/*` a la función `api/index.js`, que exporta
+`createApp()` sin levantar el servidor ni registrar los crons. Como la web y la API comparten
+dominio, las cookies de sesión funcionan igual que con el proxy de Vite.
+
+Variables de entorno del proyecto: las de `.env.example`, con `NODE_ENV=production`,
+`FRONTEND_URL` con el dominio de Vercel y `CLIENT_IP_HEADER=x-real-ip`. Sin esta última, la
+API ve la IP del proxy de Vercel: no detecta la región del usuario y todos comparten el
+límite de solicitudes por IP. `NODE_CRON_RUN` no se usa.
+
+En Vercel no corre `node-cron`. Los jobs los ejecuta el workflow `.github/workflows/jobs.yml`
+(`syncAvailability` a las 06:00 UTC y `sendNotifications` en el minuto 30 de cada hora), que
+también se puede lanzar a mano desde la pestaña Actions. Corre solo si la variable del repo
+`JOBS_HABILITADOS` es `true`, y toma las claves de los secrets `SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `TMDB_API_KEY`,
+`STREAMING_AVAILABILITY_API_KEY` y `RESEND_API_KEY`, y de las variables `FRONTEND_URL`,
+`RESEND_FROM` y `DEFAULT_REGION`.
+
+El cupo diario de MDBList, los cachés y el límite de solicitudes por IP viven en la memoria de
+cada instancia de la función, así que se reinician cuando Vercel la recicla.

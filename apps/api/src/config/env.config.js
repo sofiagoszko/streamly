@@ -30,6 +30,14 @@ export const envSchema = z.object({
       message: 'TRUST_PROXY debe contener IPs o subredes CIDR separadas por comas (no true ni 1)',
     })
     .optional(),
+  CLIENT_IP_HEADER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9-]+$/, {
+      message: 'CLIENT_IP_HEADER debe ser el nombre de un header, como x-real-ip',
+    })
+    .optional(),
   DEFAULT_REGION: z.string().regex(REGION_PATTERN).default(DEFAULT_REGION),
   NODE_CRON_RUN: z.enum(['true', 'false']).default('false'),
   TMDB_API_KEY: z.string().optional(),

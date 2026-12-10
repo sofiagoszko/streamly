@@ -40,6 +40,21 @@ describe('env.config', () => {
     expect(result.success).toBe(true);
   });
 
+  it('acepta CLIENT_IP_HEADER y lo pasa a minúsculas', () => {
+    const result = envSchema.safeParse({ ...REQUIRED_ENV, CLIENT_IP_HEADER: ' X-Real-IP ' });
+
+    expect(result.data.CLIENT_IP_HEADER).toBe('x-real-ip');
+  });
+
+  it.each(['x real ip', 'x-real-ip:'])('rechaza CLIENT_IP_HEADER=%s', (value) => {
+    const result = envSchema.safeParse({ ...REQUIRED_ENV, CLIENT_IP_HEADER: value });
+
+    expect(result.success).toBe(false);
+    expect(result.error.issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ['CLIENT_IP_HEADER'] })]),
+    );
+  });
+
   it.each(['true', '1', '0.0.0.0/0', '10.0.0.0/33', '10.0.0.0/8, true'])(
     'rechaza TRUST_PROXY=%s con un mensaje claro',
     (value) => {
