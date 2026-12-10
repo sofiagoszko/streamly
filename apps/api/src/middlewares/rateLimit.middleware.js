@@ -67,6 +67,12 @@ export function rateLimit({ maxRequests, windowMs }) {
           solicitudesPorIp.delete(ipRegistrada);
         }
       }
+      for (const ipRegistrada of solicitudesPorIp.keys()) {
+        if (solicitudesPorIp.size <= MAX_IPS_REGISTRADAS) {
+          break;
+        }
+        solicitudesPorIp.delete(ipRegistrada);
+      }
     }
 
     return next();

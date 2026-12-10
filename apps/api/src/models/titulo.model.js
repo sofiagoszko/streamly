@@ -89,18 +89,21 @@ export const recomendacionesSchema = z
   .array(resultadoBusquedaSchema.omit({ relevancia: true }))
   .max(TMDB_CONFIG.MAX_TITULOS_SIMILARES);
 
-export const titulosSimilaresSchema = z.array(
-  resultadoBusquedaSchema.omit({ relevancia: true }).extend({
-    plataformas: z.array(
-      z.object({
-        id: z.number().int().positive(),
-        tmdbProviderId: z.number().int().positive(),
-        nombre: z.string().min(1),
-        logoPath: z.string().min(1).nullable(),
-      }),
-    ),
-  }),
-);
+export const titulosSimilaresSchema = z.object({
+  titulos: z.array(
+    resultadoBusquedaSchema.omit({ relevancia: true }).extend({
+      plataformas: z.array(
+        z.object({
+          id: z.number().int().positive(),
+          tmdbProviderId: z.number().int().positive(),
+          nombre: z.string().min(1),
+          logoPath: z.string().min(1).nullable(),
+        }),
+      ),
+    }),
+  ),
+  verificacionIncompleta: z.boolean(),
+});
 
 export const tendenciasSchema = z.array(
   z.object({ posterUrlChica: tmdbImageUrlSchema, posterUrlGrande: tmdbImageUrlSchema }),

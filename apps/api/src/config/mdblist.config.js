@@ -3,6 +3,7 @@ import { crearLimite } from './rateLimit.config.js';
 
 const ONE_MINUTE_MS = 60 * 1000;
 const ONE_HOUR_MS = 60 * ONE_MINUTE_MS;
+const ONE_DAY_MINUTES = 24 * 60;
 
 export const RUTA_MDBLIST_POR_TIPO = Object.freeze({
   [TIPO_TITULO.PELICULA]: 'movie',
@@ -23,4 +24,5 @@ export const MDBLIST_CONFIG = Object.freeze({
   CACHE_MAX_ENTRIES: 5000,
   PAUSA_TRAS_FALLO_MS: 5 * ONE_MINUTE_MS,
   RATE_LIMIT_PUNTUACIONES: crearLimite(30),
+  RATE_LIMIT_PUNTUACIONES_DIARIO: crearLimite(100, ONE_DAY_MINUTES),
 });

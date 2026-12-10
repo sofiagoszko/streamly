@@ -21,7 +21,6 @@ import {
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 import * as deepLinkService from './deepLink.service.js';
 import * as plataformaService from './plataforma.service.js';
-import * as usuarioPlataformaService from './usuarioPlataforma.service.js';
 
 export async function obtenerDetalleTitulo({ tipo, tmdbId }) {
   const respuesta = await tmdbIntegration.obtenerDetalle(tipo, tmdbId);
@@ -39,19 +38,19 @@ export async function listarTitulosSimilares({ tipo, tmdbId, region = env.DEFAUL
     plataformaRepository.listarActivas(),
   ]);
   const titulos = validateExternalResponse(recomendacionesSchema, recomendaciones);
-  const disponibilidades = await usuarioPlataformaService.obtenerPlataformasDelUsuarioPorTitulo({
+  const disponibilidades = await plataformaService.obtenerPlataformasPorTitulo({
     titulos,
-    region: String(region).toUpperCase(),
+    region,
     plataformas: plataformasActivas,
   });
 
-  return validateExternalResponse(
-    titulosSimilaresSchema,
-    titulos.map((titulo, indice) => ({
+  return validateExternalResponse(titulosSimilaresSchema, {
+    titulos: titulos.map((titulo, indice) => ({
       ...titulo,
       plataformas: disponibilidades[indice].plataformas,
     })),
-  );
+    verificacionIncompleta: disponibilidades.some(({ verificado }) => !verificado),
+  });
 }
 
 function intercalar(listas) {
@@ -118,7 +117,6 @@ async function armarDisponibilidad({
 }
 
 export async function obtenerDisponibilidad({ tipo, tmdbId, region = env.DEFAULT_REGION }) {
-  const codigoRegion = String(region).toUpperCase();
   const [ofertasPorRegion, plataformasActivas] = await obtenerDatosDisponibilidad({
     tipo,
     tmdbId,
@@ -127,10 +125,10 @@ export async function obtenerDisponibilidad({ tipo, tmdbId, region = env.DEFAULT
   return armarDisponibilidad({
     tipo,
     tmdbId,
-    region: codigoRegion,
+    region,
     ofertasPorRegion,
     plataformasActivas,
-    completarDeepLinks: CODIGOS_REGION_SOPORTADOS.includes(codigoRegion)
+    completarDeepLinks: CODIGOS_REGION_SOPORTADOS.includes(region)
       ? deepLinkService.agregarDeepLinks
       : deepLinkService.agregarDeepLinksGuardados,
   });

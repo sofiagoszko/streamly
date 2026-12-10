@@ -3,7 +3,7 @@ import { tieneFiltrosAvanzados } from '@buscador/shared/schemas';
 import { z } from 'zod';
 import {
   DEPARTAMENTOS_PERSONA_BUSQUEDA,
-  JOB_DIRECTOR,
+  JOB_DIRECTOR_TMDB,
   TMDB_CONFIG,
 } from '../config/tmdb.config.js';
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
@@ -28,7 +28,10 @@ const respuestaPersonasSchema = z.object({
 const generosPorId = new Map(GENEROS_BUSQUEDA.map((genero) => [genero.id, genero]));
 
 function esDirector(credito) {
-  return (credito.puesto ?? credito.job)?.toLocaleLowerCase('en') === JOB_DIRECTOR;
+  return (
+    (credito.puesto ?? credito.job)?.toLocaleLowerCase('en') ===
+    JOB_DIRECTOR_TMDB.toLocaleLowerCase('en')
+  );
 }
 
 function creditosDePersona(creditos) {

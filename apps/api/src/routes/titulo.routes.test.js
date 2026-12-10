@@ -27,6 +27,8 @@ vi.mock('../integrations/tmdb.integration.js', () => ({
 }));
 
 vi.mock('../integrations/mdblist.integration.js', () => ({
+  MDBLIST_SERVICE: 'MDBList',
+  estaConfigurada: () => false,
   obtenerPuntuaciones: vi.fn(),
 }));
 
@@ -409,6 +411,30 @@ describe('GET /api/titulos/:tipo/:tmdbId/puntuaciones', () => {
     expect(response.status).toBe(429);
     expect(response.body.error.code).toBe('RATE_LIMITED');
   });
+
+  it('responde 429 cuando una IP supera el límite diario aunque no supere el de cada minuto', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const app = createApp();
+      const limiteDiario = MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES_DIARIO.maxRequests;
+      const limitePorMinuto = MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES.maxRequests;
+      let response;
+      for (let intento = 0; intento <= limiteDiario; intento += 1) {
+        if (intento % limitePorMinuto === 0) {
+          vi.setSystemTime(Date.now() + MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES.windowMs + 1000);
+        }
+        response = await request(app).get(`/api/titulos/pelicula/${intento + 500}/puntuaciones`);
+        if (response.status === 429) {
+          break;
+        }
+      }
+
+      expect(response.status).toBe(429);
+      expect(response.headers['ratelimit-limit']).toBe(String(limiteDiario));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('GET /api/titulos/:tipo/:tmdbId/similares', () => {
@@ -427,22 +453,25 @@ describe('GET /api/titulos/:tipo/:tmdbId/similares', () => {
     const response = await request(createApp()).get('/api/titulos/pelicula/1/similares?region=AR');
 
     expect(response.status).toBe(200);
-    expect(response.body.data).toEqual([
-      {
-        ...similar,
-        plataformas: [
-          { id: 1, tmdbProviderId: 8, nombre: 'Netflix', logoPath: '/netflix.jpg' },
-          { id: 2, tmdbProviderId: 119, nombre: 'Amazon Prime Video', logoPath: '/prime.jpg' },
-        ],
-      },
-    ]);
+    expect(response.body.data).toEqual({
+      titulos: [
+        {
+          ...similar,
+          plataformas: [
+            { id: 1, tmdbProviderId: 8, nombre: 'Netflix', logoPath: '/netflix.jpg' },
+            { id: 2, tmdbProviderId: 119, nombre: 'Amazon Prime Video', logoPath: '/prime.jpg' },
+          ],
+        },
+      ],
+      verificacionIncompleta: false,
+    });
     expect(tmdbIntegration.listarRecomendaciones).toHaveBeenCalledWith({
       tipo: 'pelicula',
       tmdbId: 1,
     });
   });
 
-  it('devuelve el similar sin plataformas si falla la consulta de sus ofertas', async () => {
+  it('devuelve el similar sin plataformas y avisa la verificación incompleta si fallan sus ofertas', async () => {
     tmdbIntegration.listarRecomendaciones.mockResolvedValue([similar]);
     tmdbIntegration.obtenerOfertas.mockRejectedValue(
       new ExternalServiceError('TMDB', new Error('sin conexión')),
@@ -451,7 +480,21 @@ describe('GET /api/titulos/:tipo/:tmdbId/similares', () => {
     const response = await request(createApp()).get('/api/titulos/pelicula/1/similares');
 
     expect(response.status).toBe(200);
-    expect(response.body.data).toEqual([{ ...similar, plataformas: [] }]);
+    expect(response.body.data).toEqual({
+      titulos: [{ ...similar, plataformas: [] }],
+      verificacionIncompleta: true,
+    });
+  });
+
+  it('responde 404 cuando TMDB no encuentra el título', async () => {
+    tmdbIntegration.listarRecomendaciones.mockRejectedValueOnce(
+      new NotFoundError('No se encontró el título solicitado'),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/pelicula/999/similares');
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('NOT_FOUND');
   });
 
   it('responde 400 si el código de región no es válido', async () => {
@@ -473,6 +516,17 @@ describe('GET /api/titulos/:tipo/:tmdbId/similares', () => {
     expect(response.body.error.code).toBe('EXTERNAL_SERVICE');
 
     consoleError.mockRestore();
+  });
+
+  it('responde 429 cuando una IP supera el límite de consultas de similares', async () => {
+    const app = createApp();
+    let response;
+    for (let intento = 0; intento <= TMDB_CONFIG.RATE_LIMIT_SIMILARES.maxRequests; intento += 1) {
+      response = await request(app).get(`/api/titulos/pelicula/${intento + 100}/similares`);
+    }
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
   });
 });
 

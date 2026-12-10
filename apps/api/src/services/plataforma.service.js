@@ -1,4 +1,5 @@
 import { TIPOS_OFERTA_INCLUIDOS } from '@buscador/shared/constants';
+import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import * as plataformaRepository from '../repositories/plataforma.repository.js';
 import * as usuarioPlataformaRepository from '../repositories/usuarioPlataforma.repository.js';
 import { NotFoundError } from '../errors/index.js';
@@ -19,6 +20,28 @@ export function filtrarPlataformasConOfertaIncluida(ofertasDeRegion, plataformas
   return plataformasConOferta(
     ofertasDeRegion.filter(({ tipoOferta }) => TIPOS_OFERTA_INCLUIDOS.includes(tipoOferta)),
     plataformas,
+  );
+}
+
+function aPlataformaDeResultado({ id, tmdbProviderId, nombre, logoPath }) {
+  return { id, tmdbProviderId, nombre, logoPath };
+}
+
+export async function obtenerPlataformasPorTitulo({ titulos, region, plataformas }) {
+  const consultas = await Promise.allSettled(
+    titulos.map(({ tipo, tmdbId }) => tmdbIntegration.obtenerOfertas({ tipo, tmdbId })),
+  );
+
+  return consultas.map((consulta) =>
+    consulta.status === 'fulfilled'
+      ? {
+          verificado: true,
+          plataformas: filtrarPlataformasConOfertaIncluida(
+            consulta.value[region]?.ofertas ?? [],
+            plataformas,
+          ).map(aPlataformaDeResultado),
+        }
+      : { verificado: false, plataformas: [] },
   );
 }
 

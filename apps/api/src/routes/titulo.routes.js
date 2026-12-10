@@ -23,6 +23,7 @@ const limitarDetalle = rateLimit(TMDB_CONFIG.RATE_LIMIT_DETALLE);
 const limitarDestacados = rateLimit(TMDB_CONFIG.RATE_LIMIT_DESTACADOS);
 const limitarSimilares = rateLimit(TMDB_CONFIG.RATE_LIMIT_SIMILARES);
 const limitarPuntuaciones = rateLimit(MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES);
+const limitarPuntuacionesDiario = rateLimit(MDBLIST_CONFIG.RATE_LIMIT_PUNTUACIONES_DIARIO);
 
 tituloRoutes.get(
   '/destacados',
@@ -49,6 +50,7 @@ tituloRoutes.get(
 tituloRoutes.get(
   '/:tipo/:tmdbId/puntuaciones',
   limitarPuntuaciones,
+  limitarPuntuacionesDiario,
   validate({ params: tituloParamsSchema }),
   tituloController.obtenerPuntuaciones,
 );

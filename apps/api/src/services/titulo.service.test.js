@@ -67,7 +67,7 @@ describe('tituloService.obtenerDisponibilidad', () => {
     const resultado = await tituloService.obtenerDisponibilidad({
       tipo: 'pelicula',
       tmdbId: 1,
-      region: 'ar',
+      region: 'AR',
     });
 
     expect(deepLinkService.agregarDeepLinks).toHaveBeenCalledWith(

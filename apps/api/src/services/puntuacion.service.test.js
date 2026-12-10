@@ -1,11 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { envMock, LIMITE_DIARIO } = vi.hoisted(() => ({
-  envMock: { env: { MDBLIST_API_KEY: 'clave-prueba' } },
-  LIMITE_DIARIO: 3,
-}));
+const { LIMITE_DIARIO } = vi.hoisted(() => ({ LIMITE_DIARIO: 3 }));
 
-vi.mock('../config/env.config.js', () => envMock);
 vi.mock('../config/mdblist.config.js', async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -13,10 +9,13 @@ vi.mock('../config/mdblist.config.js', async (importOriginal) => {
     MDBLIST_CONFIG: { ...original.MDBLIST_CONFIG, MAX_REQUESTS_PER_DAY: LIMITE_DIARIO },
   };
 });
-vi.mock('../integrations/mdblist.integration.js', () => ({ obtenerPuntuaciones: vi.fn() }));
+vi.mock('../integrations/mdblist.integration.js', () => ({
+  MDBLIST_SERVICE: 'MDBList',
+  estaConfigurada: vi.fn(),
+  obtenerPuntuaciones: vi.fn(),
+}));
 vi.mock('../integrations/tmdb.integration.js', () => ({ obtenerFicha: vi.fn() }));
 
-import { env } from '../config/env.config.js';
 import { MDBLIST_CONFIG } from '../config/mdblist.config.js';
 import { ExternalServiceError, NotFoundError } from '../errors/index.js';
 import * as mdblistIntegration from '../integrations/mdblist.integration.js';
@@ -41,7 +40,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   dia += 2;
   vi.setSystemTime(new Date(Date.UTC(2026, 0, dia, 12)));
-  env.MDBLIST_API_KEY = 'clave-prueba';
+  mdblistIntegration.estaConfigurada.mockReturnValue(true);
   tmdbIntegration.obtenerFicha.mockResolvedValue({});
   mdblistIntegration.obtenerPuntuaciones.mockResolvedValue(PUNTUACIONES);
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -74,7 +73,7 @@ describe('obtenerPuntuacionesExternas', () => {
   });
 
   it('devuelve null sin consultar cuando falta la clave', async () => {
-    env.MDBLIST_API_KEY = undefined;
+    mdblistIntegration.estaConfigurada.mockReturnValue(false);
 
     await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
       puntuaciones: null,
@@ -130,9 +129,56 @@ describe('obtenerPuntuacionesExternas', () => {
     });
   });
 
-  it('degrada a null si MDBList devuelve puntuaciones fuera de escala', async () => {
+  it('degrada a null sin pausarse si MDBList devuelve puntuaciones fuera de escala', async () => {
     mdblistIntegration.obtenerPuntuaciones.mockResolvedValueOnce([{ fuente: 'imdb', valor: 85 }]);
 
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: null,
+    });
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: PUNTUACIONES,
+    });
+  });
+
+  it('degrada a null sin pausarse ante un error del pedido que no es del servicio', async () => {
+    const causa = Object.assign(new Error('HTTP 400'), { status: 400 });
+    mdblistIntegration.obtenerPuntuaciones.mockRejectedValueOnce(
+      new ExternalServiceError('MDBList', causa),
+    );
+
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: null,
+    });
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: PUNTUACIONES,
+    });
+  });
+
+  it('se pausa si MDBList responde un cuerpo que no es JSON', async () => {
+    mdblistIntegration.obtenerPuntuaciones.mockRejectedValueOnce(
+      new ExternalServiceError('MDBList', new SyntaxError('Unexpected token <')),
+    );
+
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: null,
+    });
+    await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+      puntuaciones: null,
+    });
+    expect(mdblistIntegration.obtenerPuntuaciones).toHaveBeenCalledOnce();
+  });
+
+  it('gasta un solo cupo con pedidos simultáneos del mismo título', async () => {
+    const titulo = siguienteTitulo();
+
+    await Promise.all([obtenerPuntuacionesExternas(titulo), obtenerPuntuacionesExternas(titulo)]);
+    for (let consulta = 1; consulta < LIMITE_DIARIO; consulta += 1) {
+      await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
+        puntuaciones: PUNTUACIONES,
+      });
+    }
+
+    expect(mdblistIntegration.obtenerPuntuaciones).toHaveBeenCalledTimes(LIMITE_DIARIO);
     await expect(obtenerPuntuacionesExternas(siguienteTitulo())).resolves.toEqual({
       puntuaciones: null,
     });

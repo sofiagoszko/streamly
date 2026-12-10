@@ -120,4 +120,21 @@ describe('createTtlCache', () => {
     expect(cache.size).toBe(1);
     expect(cache.get('d')).toBe(4);
   });
+
+  it('has reconoce las cargas en curso y deja de reconocer las vencidas', async () => {
+    const reloj = crearReloj();
+    const cache = createTtlCache({ ttlMs: 1000, maxEntries: 10, now: reloj.now });
+    let resolver;
+    const carga = cache.getOrSet('clave', () => new Promise((resolve) => (resolver = resolve)));
+
+    expect(cache.has('clave')).toBe(true);
+    expect(cache.get('clave')).toBeUndefined();
+    expect(cache.has('otra')).toBe(false);
+
+    await vi.waitFor(() => expect(resolver).toBeTypeOf('function'));
+    resolver('valor');
+    await carga;
+    reloj.avanzar(1000);
+    expect(cache.has('clave')).toBe(false);
+  });
 });

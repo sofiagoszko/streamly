@@ -10,8 +10,12 @@ import { createConcurrencyLimiter } from '../utils/concurrencyLimiter.js';
 import { fetchJson } from '../utils/fetchJson.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 
-const SERVICE = 'MDBList';
+export const MDBLIST_SERVICE = 'MDBList';
 const limitarConcurrencia = createConcurrencyLimiter(MDBLIST_CONFIG.MAX_CONCURRENT_REQUESTS);
+
+export function estaConfigurada() {
+  return Boolean(env.MDBLIST_API_KEY);
+}
 
 function fuenteDeSource(source) {
   return Object.hasOwn(FUENTE_PUNTUACION_POR_SOURCE_MDBLIST, source)
@@ -35,15 +39,18 @@ async function consultar({ tipo, tmdbId }) {
   if (!ruta) {
     throw new TypeError(`Tipo de título inválido: ${tipo}`);
   }
-  if (!env.MDBLIST_API_KEY) {
-    throw new ExternalServiceError(SERVICE, new Error('Falta configurar MDBLIST_API_KEY'));
+  if (!estaConfigurada()) {
+    throw new ExternalServiceError(MDBLIST_SERVICE, new Error('Falta configurar MDBLIST_API_KEY'));
   }
 
   const url = new URL(`${ruta}/${tmdbId}/`, MDBLIST_CONFIG.BASE_URL);
   url.searchParams.set('apikey', env.MDBLIST_API_KEY);
 
   try {
-    return await fetchJson(url, { service: SERVICE, timeoutMs: MDBLIST_CONFIG.TIMEOUT_MS });
+    return await fetchJson(url, {
+      service: MDBLIST_SERVICE,
+      timeoutMs: MDBLIST_CONFIG.TIMEOUT_MS,
+    });
   } catch (error) {
     if (error instanceof ExternalServiceError && error.cause?.status === 404) {
       return null;
@@ -58,7 +65,7 @@ export function obtenerPuntuaciones({ tipo, tmdbId }) {
     if (!response) {
       return [];
     }
-    const { ratings } = validateExternalResponse(mdblistResponseSchema, response, SERVICE);
+    const { ratings } = validateExternalResponse(mdblistResponseSchema, response, MDBLIST_SERVICE);
     return normalizarPuntuaciones(ratings);
   });
 }

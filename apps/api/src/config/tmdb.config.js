@@ -13,8 +13,10 @@ export const APPEND_FICHA_POR_TIPO = Object.freeze({
   [TIPO_TITULO.SERIE]: 'aggregate_credits,content_ratings',
 });
 
+export const JOB_DIRECTOR_TMDB = 'Director';
+
 export const FUNCION_EQUIPO_POR_JOB_TMDB = Object.freeze({
-  Director: FUNCION_EQUIPO.DIRECCION,
+  [JOB_DIRECTOR_TMDB]: FUNCION_EQUIPO.DIRECCION,
   Screenplay: FUNCION_EQUIPO.GUION,
   Writer: FUNCION_EQUIPO.GUION,
 });
@@ -22,8 +24,6 @@ export const FUNCION_EQUIPO_POR_JOB_TMDB = Object.freeze({
 export const PAISES_CLASIFICACION = Object.freeze(['AR', 'US']);
 
 export const DEPARTAMENTOS_PERSONA_BUSQUEDA = Object.freeze(['acting', 'directing']);
-
-export const JOB_DIRECTOR = 'director';
 
 export const TMDB_CONFIG = Object.freeze({
   BASE_URL: 'https://api.themoviedb.org/3',
@@ -58,7 +58,7 @@ export const TMDB_CONFIG = Object.freeze({
   RATE_LIMIT_BUSQUEDA: crearLimite(30),
   RATE_LIMIT_PERSONAS: crearLimite(30),
   RATE_LIMIT_DETALLE: crearLimite(60),
-  RATE_LIMIT_SIMILARES: crearLimite(30),
+  RATE_LIMIT_SIMILARES: crearLimite(10),
   RATE_LIMIT_DESTACADOS: crearLimite(30),
   MAX_AGE_DESTACADOS_SEGUNDOS: 60 * 60,
 });
