@@ -101,26 +101,31 @@ supabase/
 
 ## Pantallas
 
-| Ruta                      | Sesión | Descripción                                                                                          |
-| ------------------------- | :----: | ---------------------------------------------------------------------------------------------------- |
-| `/`                       |        | Búsqueda de películas y series                                                                       |
-| `/titulos/:tipo/:tmdbId`  |        | Detalle de un título con su disponibilidad en la región y, con sesión, la comparación entre regiones |
-| `/watchlist`              |   sí   | Títulos guardados por el usuario                                                                     |
-| `/mis-plataformas`        |   sí   | Elegir las plataformas contratadas                                                                   |
-| `/perfil`                 |   sí   | Mail y región de la cuenta, plataformas propias y accesos a las acciones de cuenta                   |
-| `/perfil/cuenta`          |   sí   | Cambiar el mail, cambiar la contraseña y eliminar la cuenta                                          |
-| `/admin`                  | admin  | Panel de administración: lleva a `/admin/metricas`                                                   |
-| `/admin/metricas`         | admin  | Pestaña «Métricas»: totales y rankings de uso por período                                            |
-| `/admin/usuarios`         | admin  | Pestaña «Usuarios»: listado paginado con búsqueda por mail y filtros por región y estado             |
-| `/iniciar-sesion`         |        | Inicio de sesión (solo sin sesión)                                                                   |
-| `/registro`               |        | Registro (solo sin sesión)                                                                           |
-| `/recuperar-contrasena`   |        | Pedir un enlace por mail para restablecer la contraseña (solo sin sesión)                            |
-| `/restablecer-contrasena` |        | Elegir una contraseña nueva desde el enlace del mail                                                 |
-| `/confirmar-mail`         |        | Confirmar el cambio de mail desde el enlace del mail                                                 |
+| Ruta                      | Sesión | Descripción                                                                                                                      |
+| ------------------------- | :----: | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                       |        | Entrada: lleva al inicio de sesión o, con sesión, a `/buscar` (si trae una búsqueda, como `?q=`, va directo a `/buscar`)         |
+| `/buscar`                 |        | Búsqueda de películas y series                                                                                                   |
+| `/titulos/:tipo/:tmdbId`  |        | Detalle de un título con su disponibilidad en la región, los idiomas por plataforma y, con sesión, la comparación entre regiones |
+| `/watchlist`              |   sí   | Títulos guardados por el usuario                                                                                                 |
+| `/mis-plataformas`        |   sí   | Elegir las plataformas contratadas                                                                                               |
+| `/perfil`                 |   sí   | Mail y región de la cuenta, plataformas propias y accesos a las acciones de cuenta                                               |
+| `/perfil/cuenta`          |   sí   | Cambiar el mail, cambiar la contraseña y eliminar la cuenta                                                                      |
+| `/admin`                  | admin  | Panel de administración: lleva a `/admin/metricas`                                                                               |
+| `/admin/metricas`         | admin  | Pestaña «Métricas»: totales y rankings de uso por período                                                                        |
+| `/admin/usuarios`         | admin  | Pestaña «Usuarios»: listado paginado con búsqueda por mail y filtros por región y estado                                         |
+| `/iniciar-sesion`         |        | Inicio de sesión (solo sin sesión)                                                                                               |
+| `/registro`               |        | Registro (solo sin sesión)                                                                                                       |
+| `/recuperar-contrasena`   |        | Pedir un enlace por mail para restablecer la contraseña (solo sin sesión)                                                        |
+| `/restablecer-contrasena` |        | Elegir una contraseña nueva desde el enlace del mail                                                                             |
+| `/confirmar-mail`         |        | Confirmar el cambio de mail desde el enlace del mail                                                                             |
 
 La nav del header ofrece la búsqueda según tu ánimo a cualquier visitante y, con sesión, también lleva a «Mi watchlist», «Mis plataformas» y «Perfil». Sin sesión, `/watchlist` invita a iniciar sesión. Con sesión, el avatar abre un menú con «Perfil» y «Cerrar sesión».
 
 En el perfil, las plataformas se editan con el mismo listado que en `/mis-plataformas`, y las acciones de cuenta llevan a cada sección de `/perfil/cuenta`. Los enlaces que llegan por mail vencen a los 30 minutos. Eliminar la cuenta borra al usuario y todos sus datos.
+
+Las pantallas de ingreso (inicio de sesión, registro y las de contraseña y mail) ocupan toda la pantalla, en modo oscuro y con un mosaico de pósters de títulos en tendencia de fondo. El inicio de sesión ofrece «Explorar sin cuenta», que lleva a `/buscar`.
+
+Si una pantalla falla o no se puede descargar, se muestra «Algo salió mal» con un botón para recargar, sin perder el header.
 
 ## Panel de administración
 
@@ -130,6 +135,7 @@ Las pantallas `admin` son solo para usuarios con rol de administrador. El rol se
 - Sin sesión, `/admin` lleva a iniciar sesión; con sesión y sin el rol, muestra un error de acceso.
 - Mientras se carga la sesión, las rutas del panel no muestran nada, para no dejar ver la pantalla antes de saber si la cuenta es admin.
 - Ocultar el panel es solo una comodidad: el control real lo hace la API.
+- El código del panel se descarga recién al entrar, así no pesa en la carga inicial de quienes no son administradores.
 
 ### Métricas
 
@@ -207,6 +213,7 @@ Todas las rutas empiezan con `/api`. Las respuestas exitosas tienen la forma `{ 
 | GET    | `/busqueda/personas`                                |        | Busca actores o directores. Query: `q` (mínimo 2 letras), `rol`            |
 | GET    | `/busqueda/personas/:id`                            |        | Resuelve una persona por su ID. Query: `rol`                               |
 | GET    | `/busqueda/propias`                                 |   sí   | Búsqueda de títulos disponibles en las plataformas del usuario             |
+| GET    | `/titulos/destacados`                               |        | Pósters de títulos en tendencia para el fondo de las pantallas de ingreso  |
 | GET    | `/titulos/:tipo/:tmdbId`                            |        | Detalle de una película o serie (`tipo`: `pelicula` o `serie`)             |
 | GET    | `/titulos/:tipo/:tmdbId/disponibilidad`             |        | Plataformas activas por modalidad y enlace de TMDB para la región indicada |
 | GET    | `/titulos/:tipo/:tmdbId/disponibilidad/comparacion` |   sí   | Disponibilidad en varias regiones. Query: `regiones` (separadas por coma)  |
@@ -221,6 +228,17 @@ La búsqueda de personas recibe `rol=actor` o `rol=director`; la web conserva so
 `/api/busqueda/propias` combina esos filtros de catálogo con la disponibilidad de las plataformas del usuario, que también actúa como filtro y permite buscar sin texto.
 
 Cada búsqueda de la página 1 queda registrada para las [métricas](#métricas).
+
+</details>
+
+<details>
+<summary><strong>Pósters destacados</strong></summary>
+
+`GET /api/titulos/destacados` devuelve hasta 24 pósters `{ posterUrlChica, posterUrlGrande }` de películas y series en tendencia en TMDB, intercalados y sin repetir. Las URLs las arma la API y solo apuntan a `image.tmdb.org`.
+
+- Es público y no lee la sesión, así que la respuesta no lleva cookies y se puede cachear: va con `Cache-Control: public, max-age=3600`, y la API guarda las tendencias en memoria.
+- Tiene un límite de pedidos por IP y responde `429` si se supera.
+- Si falla TMDB para películas o para series, devuelve los pósters del otro tipo; si fallan los dos, responde `502`.
 
 </details>
 
@@ -242,6 +260,8 @@ Cada búsqueda de la página 1 queda registrada para las [métricas](#métricas)
 La pantalla de detalle muestra la disponibilidad de TMDB/JustWatch para la región del usuario.
 
 `GET /api/titulos/:tipo/:tmdbId/disponibilidad?region=BR` consulta la disponibilidad del país indicado por el contexto de región y devuelve `{ region, ofertas, enlaceTmdb }`. Cada oferta agrupa las plataformas activas por modalidad (`suscripcion`, `gratis` o `con_anuncios`); `enlaceTmdb` es `null` cuando TMDB no informa un enlace para esa región. La ficha muestra las modalidades y el enlace de TMDB cuando está disponible. Cada tarjeta lleva al título en la plataforma con un deep link de Streaming Availability y, si no hay uno, a la home de la plataforma.
+
+Cada plataforma trae también `audios` y `subtitulos`: los códigos ISO 639 de los idiomas que ofrece, que salen de Streaming Availability y se guardan en `disponibilidad` junto con el deep link. Son `null` cuando no se pudieron consultar (por ejemplo, si se agotó el cupo diario) y `[]` cuando se consultaron y no hay datos. La ficha los muestra traducidos al elegir una plataforma. En las regiones donde no se consulta Streaming Availability, avisa que no hay idiomas para esa región.
 
 Con sesión, `GET /api/titulos/:tipo/:tmdbId/disponibilidad/comparacion?regiones=US,ES` devuelve `{ regiones, regionesFallidas }` con la misma forma por región, para hasta 5 regiones. Usa solo los deep links ya guardados y no gasta el cupo diario de Streaming Availability. Si falla una región, va a `regionesFallidas` y el resto se devuelve igual.
 
