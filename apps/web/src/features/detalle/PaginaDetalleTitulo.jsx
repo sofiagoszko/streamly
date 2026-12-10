@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { REGION_SOURCE } from '@buscador/shared/constants';
+import { CODIGOS_REGION_SOPORTADOS, REGION_SOURCE } from '@buscador/shared/constants';
 import { useParams } from 'react-router';
 import { NotFoundPage } from '../../app/NotFoundPage.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -175,21 +175,18 @@ export function PaginaDetalleTitulo() {
                 ofertas={ofertasConPropiedad}
                 nombreTitulo={titulo.nombre}
                 etiquetaLista="Plataformas disponibles"
+                regionConIdiomas={CODIGOS_REGION_SOPORTADOS.includes(region)}
               />
             )}
 
             {!regionLoading && (
-              <div className="border-border">
-                <ComparadorRegiones
-                  tipo={tipo}
-                  tmdbId={tmdbId}
-                  regionActual={region}
-                  ofertasRegionActual={
-                    cargandoDisponibilidad || errorDisponibilidad ? null : ofertas
-                  }
-                  nombreTitulo={titulo.nombre}
-                />
-              </div>
+              <ComparadorRegiones
+                tipo={tipo}
+                tmdbId={tmdbId}
+                regionActual={region}
+                ofertasRegionActual={cargandoDisponibilidad || errorDisponibilidad ? null : ofertas}
+                nombreTitulo={titulo.nombre}
+              />
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

@@ -102,6 +102,18 @@ describe('unirIdiomasPorPlataforma', () => {
       'Paramount Plus',
       'Netflix',
     ]);
-    expect(resultado[1]).toMatchObject({ audios: [], subtitulos: [] });
+    expect(resultado[1]).toMatchObject({ consultado: false, audios: [], subtitulos: [] });
+    expect(resultado[2]).toMatchObject({ consultado: true, audios: [], subtitulos: [] });
+  });
+
+  it('marca como consultada una plataforma si alguna de sus ofertas trajo los idiomas', () => {
+    const ofertas = [
+      { plataformas: [{ plataforma: { ...NETFLIX, audios: null, subtitulos: null } }] },
+      { plataformas: [{ plataforma: { ...NETFLIX, audios: ['es'], subtitulos: [] } }] },
+    ];
+
+    const [netflix] = unirIdiomasPorPlataforma(ofertas);
+
+    expect(netflix).toMatchObject({ consultado: true, audios: ['es'], subtitulos: [] });
   });
 });

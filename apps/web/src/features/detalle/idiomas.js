@@ -50,9 +50,11 @@ export function unirIdiomasPorPlataforma(ofertas) {
       const actual = porPlataforma.get(plataforma.id) ?? {
         plataforma,
         esPropia,
+        consultado: false,
         audios: new Set(),
         subtitulos: new Set(),
       };
+      actual.consultado ||= plataforma.audios !== null && plataforma.subtitulos !== null;
       (plataforma.audios ?? []).forEach((codigo) => actual.audios.add(codigo));
       (plataforma.subtitulos ?? []).forEach((codigo) => actual.subtitulos.add(codigo));
       porPlataforma.set(plataforma.id, actual);
@@ -60,9 +62,10 @@ export function unirIdiomasPorPlataforma(ofertas) {
   }
 
   return [...porPlataforma.values()]
-    .map(({ plataforma, esPropia, audios, subtitulos }) => ({
+    .map(({ plataforma, esPropia, consultado, audios, subtitulos }) => ({
       plataforma,
       esPropia,
+      consultado,
       audios: [...audios],
       subtitulos: [...subtitulos],
     }))

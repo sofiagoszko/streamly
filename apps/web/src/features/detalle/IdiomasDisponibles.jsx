@@ -6,14 +6,26 @@ import { LogoPlataforma } from '../plataformas/LogoPlataforma.jsx';
 import { ListaIdiomas } from './ListaIdiomas.jsx';
 import { obtenerIdiomaPreferido, unirIdiomasPorPlataforma } from './idiomas.js';
 
-export function IdiomasDisponibles({ ofertas }) {
+function mensajeIdiomasFaltantes(elegida, regionConIdiomas) {
+  if (!elegida) {
+    return null;
+  }
+  if (!elegida.consultado) {
+    return regionConIdiomas
+      ? 'No pudimos consultar los idiomas por ahora.'
+      : 'No tenemos los idiomas de esta plataforma en tu región.';
+  }
+  return elegida.audios.length || elegida.subtitulos.length ? null : 'Idioma no disponible';
+}
+
+export function IdiomasDisponibles({ ofertas, regionConIdiomas }) {
   const idGrupo = useId();
   const plataformas = useMemo(() => unirIdiomasPorPlataforma(ofertas), [ofertas]);
   const idiomaPreferido = useMemo(() => obtenerIdiomaPreferido(), []);
   const [plataformaElegidaId, setPlataformaElegidaId] = useState(null);
   const elegida =
     plataformas.find(({ plataforma }) => plataforma.id === plataformaElegidaId) ?? plataformas[0];
-  const elegidaSinIdiomas = elegida && !elegida.audios.length && !elegida.subtitulos.length;
+  const mensajeSinIdiomas = mensajeIdiomasFaltantes(elegida, regionConIdiomas);
 
   return (
     <SeccionPlegable
@@ -38,8 +50,8 @@ export function IdiomasDisponibles({ ofertas }) {
             }))}
             onChange={setPlataformaElegidaId}
           />
-          {elegidaSinIdiomas ? (
-            <p className="text-sm text-muted">Idioma no disponible</p>
+          {mensajeSinIdiomas ? (
+            <p className="text-sm text-muted">{mensajeSinIdiomas}</p>
           ) : (
             <div key={elegida.plataforma.id} className="space-y-4">
               <ListaIdiomas

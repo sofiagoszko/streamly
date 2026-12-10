@@ -850,7 +850,7 @@ describe('PaginaDetalleTitulo', () => {
       expect(idiomasDe(/^Audio/)).toHaveLength(audios.length);
     });
 
-    it('muestra «Idioma no disponible» en las plataformas sin ningún idioma informado', async () => {
+    it('distingue las plataformas sin idiomas de las que no se pudieron consultar', async () => {
       const DISNEY = {
         id: 3,
         tmdbProviderId: 337,
@@ -876,15 +876,18 @@ describe('PaginaDetalleTitulo', () => {
 
       fireEvent.click(screen.getByRole('radio', { name: 'Amazon Prime Video' }));
 
-      expect(screen.getByText('Idioma no disponible')).toBeInTheDocument();
+      expect(screen.getByText('No pudimos consultar los idiomas por ahora.')).toBeInTheDocument();
       expect(screen.queryByRole('list', { name: /^Audio/ })).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('radio', { name: 'Disney Plus' }));
 
       expect(screen.getByText('Idioma no disponible')).toBeInTheDocument();
+      expect(
+        screen.queryByText('No pudimos consultar los idiomas por ahora.'),
+      ).not.toBeInTheDocument();
     });
 
-    it('sigue mostrando la disponibilidad e indica que el idioma no está disponible cuando se alcanzó el límite diario', async () => {
+    it('sigue mostrando la disponibilidad y avisa que no se pudieron consultar los idiomas cuando se alcanzó el límite diario', async () => {
       configurarFetch(
         detallePelicula,
         respuestaDisponibilidad('AR', [
@@ -917,7 +920,26 @@ describe('PaginaDetalleTitulo', () => {
       expect(screen.getByRole('link', { name: 'Ir a Amazon Prime Video' })).toBeInTheDocument();
       await abrirIdiomas();
       expect(screen.getByRole('radio', { name: 'Netflix' })).toBeChecked();
-      expect(screen.getByText('Idioma no disponible')).toBeInTheDocument();
+      expect(screen.getByText('No pudimos consultar los idiomas por ahora.')).toBeInTheDocument();
+      expect(screen.queryByText('Idioma no disponible')).not.toBeInTheDocument();
+    });
+
+    it('avisa que no hay idiomas de la plataforma en una región donde no se consultan', async () => {
+      configurarFetch(
+        detallePelicula,
+        respuestaDisponibilidad('NZ', [{ ...NETFLIX, audios: null, subtitulos: null }]),
+        { region: 'NZ', source: 'ip' },
+      );
+
+      renderDetalle();
+      await abrirIdiomas();
+
+      expect(
+        screen.getByText('No tenemos los idiomas de esta plataforma en tu región.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('No pudimos consultar los idiomas por ahora.'),
+      ).not.toBeInTheDocument();
     });
   });
 
