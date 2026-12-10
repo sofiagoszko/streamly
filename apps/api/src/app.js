@@ -1,4 +1,5 @@
 import express from 'express';
+import { clientIp } from './middlewares/clientIp.middleware.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.middleware.js';
 import { routes } from './routes/index.js';
 import helmet from 'helmet';
@@ -14,6 +15,9 @@ export function createApp() {
   app.disable('x-powered-by');
   if (env.TRUST_PROXY) {
     app.set('trust proxy', env.TRUST_PROXY);
+  }
+  if (env.CLIENT_IP_HEADER) {
+    app.use(clientIp(env.CLIENT_IP_HEADER));
   }
   app.use(helmet());
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
