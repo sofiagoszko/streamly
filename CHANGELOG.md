@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/sofiagoszko/streamly/compare/v1.1.0...v1.2.0) (2026-12-10)
+
+
+### Funcionalidades
+
+* **busqueda:** rediseña el buscador y unifica el filtro de actor y director ([cbbf137](https://github.com/sofiagoszko/streamly/commit/cbbf13787a92078448e655a143e061adfeaef80c))
+* **detalle:** rediseña el detalle con puntuaciones de MDBList, reparto y títulos similares ([95ca618](https://github.com/sofiagoszko/streamly/commit/95ca61832db765cb70ce5a457a0f2aeb362c928f))
+* **detalle:** rediseña el detalle y el buscador con puntuaciones de MDBList, reparto y títulos similares ([9188695](https://github.com/sofiagoszko/streamly/commit/91886954d8a35c0a4130ac707bce2ad9a9e9e733))
+
+
+### Correcciones
+
+* **api:** limita el cupo de MDBList por IP y mueve las plataformas por título a plataformaService ([feda546](https://github.com/sofiagoszko/streamly/commit/feda546f7be74391dabed162d9125995b7f90561))
+* **detalle:** no vuelve a pedir los similares al reabrir la sección y avisa la verificación incompleta ([a05df83](https://github.com/sofiagoszko/streamly/commit/a05df83846349c2c47130425a8a80e482c7e48a2))
+
 ## [1.1.0](https://github.com/sofiagoszko/streamly/compare/v1.0.0...v1.1.0) (2026-12-10)
 
 
