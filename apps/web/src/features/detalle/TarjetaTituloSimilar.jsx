@@ -5,19 +5,15 @@ import { Poster } from '../../components/ui/Poster.jsx';
 import { FOCUS_RING_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { StarIcon } from '../../components/ui/icons.jsx';
 import { formatearValorPuntuacion } from '../../utils/formatearPuntuacion.js';
-import {
-  ETIQUETAS_TIPO_TITULO_SINGULAR,
-  MAX_LOGOS_POR_CARD,
-} from '../busqueda/busqueda.constants.js';
-import { obtenerEtiquetaEnlace } from '../busqueda/etiquetaEnlaceTitulo.js';
-import { LogoPlataforma } from '../plataformas/LogoPlataforma.jsx';
+import { LogosPlataformas } from '../plataformas/LogosPlataformas.jsx';
+import { obtenerEtiquetaEnlace } from '../titulos/etiquetaEnlaceTitulo.js';
+import { ETIQUETAS_TIPO_TITULO_SINGULAR, MAX_LOGOS_POR_CARD } from '../titulos/titulo.constants.js';
 
 const INSIGNIA_CLASS_NAME = 'absolute flex items-center rounded-full bg-background/85 shadow-sm';
 
 export function TarjetaTituloSimilar({ titulo, plataformas }) {
   const nombre = titulo.nombre ?? 'Título no disponible';
   const puntuacion = formatearValorPuntuacion(titulo.puntuacion);
-  const visibles = plataformas.slice(0, MAX_LOGOS_POR_CARD);
 
   return (
     <Link
@@ -39,13 +35,11 @@ export function TarjetaTituloSimilar({ titulo, plataformas }) {
             {puntuacion}
           </span>
         )}
-        {visibles.length > 0 && (
-          <span className={`${INSIGNIA_CLASS_NAME} right-2 bottom-2 gap-1 p-1`}>
-            {visibles.map((plataforma) => (
-              <LogoPlataforma key={plataforma.id} plataforma={plataforma} size="small" />
-            ))}
-          </span>
-        )}
+        <LogosPlataformas
+          plataformas={plataformas}
+          max={MAX_LOGOS_POR_CARD}
+          className={`${INSIGNIA_CLASS_NAME} right-2 bottom-2 gap-1 p-1`}
+        />
       </div>
       <p className="line-clamp-2 text-sm font-semibold text-foreground">{nombre}</p>
       <InlineList className="text-xs text-muted">

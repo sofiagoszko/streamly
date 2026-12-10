@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { tieneFiltrosAvanzados } from '@buscador/shared/schemas';
 import { Container } from '../../components/ui/Container.jsx';
-import { FranjaHero } from '../../components/ui/FranjaHero.jsx';
+import { HeroBand } from '../../components/ui/HeroBand.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
-import { ResplandorFondo } from '../../components/ui/ResplandorFondo.jsx';
+import { BackgroundGlow } from '../../components/ui/BackgroundGlow.jsx';
 import { erroresPorCampo } from '../../hooks/useZodForm.js';
 import { useBusqueda } from './useBusqueda.js';
 import { FILTROS_INICIALES, convertirFiltros, validarFiltros } from './busquedaReducer.js';
@@ -293,7 +293,7 @@ export function PaginaBusqueda() {
 
   return (
     <>
-      <FranjaHero fondo={<ResplandorFondo />} contenidoClassName="space-y-8 pt-8 pb-10">
+      <HeroBand background={<BackgroundGlow />} contentClassName="space-y-8 pt-8 pb-10">
         <PageHeader
           size="hero"
           titulo="Una búsqueda."
@@ -318,7 +318,7 @@ export function PaginaBusqueda() {
           onCargarGeneros={generosBusqueda.cargar}
           onReintentarGeneros={generosBusqueda.reintentar}
         />
-      </FranjaHero>
+      </HeroBand>
 
       <Container>
         <ResultadosBusqueda

@@ -1,8 +1,8 @@
 import { Chip } from '../../components/ui/Chip.jsx';
-import { FranjaHero } from '../../components/ui/FranjaHero.jsx';
+import { HeroBand } from '../../components/ui/HeroBand.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Poster } from '../../components/ui/Poster.jsx';
-import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../busqueda/busqueda.constants.js';
+import { ETIQUETAS_TIPO_TITULO_SINGULAR } from '../titulos/titulo.constants.js';
 import { DatosDetalle } from './DatosDetalle.jsx';
 import { GRILLA_HERO_CLASS_NAME, POSTER_HERO_CLASS_NAME } from './detalle.constants.js';
 import { Puntuaciones } from './Puntuaciones.jsx';
@@ -27,10 +27,10 @@ export function HeroTitulo({ titulo, accionWatchlist, avisoWatchlist }) {
   const nombre = titulo.nombre ?? 'Título no disponible';
 
   return (
-    <FranjaHero
-      fondo={<FondoPosterDifuminado posterUrl={titulo.posterUrl} />}
+    <HeroBand
+      background={<FondoPosterDifuminado posterUrl={titulo.posterUrl} />}
       className="border-b border-border"
-      contenidoClassName="space-y-6 pt-6 pb-8 md:pt-8 md:pb-10"
+      contentClassName="space-y-6 pt-6 pb-8 md:pt-8 md:pb-10"
     >
       <VolverBusqueda />
       <article className={GRILLA_HERO_CLASS_NAME}>
@@ -67,6 +67,6 @@ export function HeroTitulo({ titulo, accionWatchlist, avisoWatchlist }) {
           />
         </div>
       </article>
-    </FranjaHero>
+    </HeroBand>
   );
 }

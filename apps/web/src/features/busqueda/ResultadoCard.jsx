@@ -1,19 +1,17 @@
 import { Link } from 'react-router';
-import { LogoPlataforma } from '../plataformas/LogoPlataforma.jsx';
+import { LogosPlataformas } from '../plataformas/LogosPlataformas.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { Chip } from '../../components/ui/Chip.jsx';
 import { Poster } from '../../components/ui/Poster.jsx';
 import { SectionTitle } from '../../components/ui/SectionTitle.jsx';
 import { FOCUS_RING_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { rutaDetalle } from '../../app/rutas.js';
-import { ETIQUETAS_TIPO_TITULO_SINGULAR, MAX_LOGOS_POR_CARD } from './busqueda.constants.js';
+import { obtenerEtiquetaEnlace } from '../titulos/etiquetaEnlaceTitulo.js';
+import { ETIQUETAS_TIPO_TITULO_SINGULAR, MAX_LOGOS_POR_CARD } from '../titulos/titulo.constants.js';
 import { DatosTitulo } from './DatosTitulo.jsx';
-import { obtenerEtiquetaEnlace } from './etiquetaEnlaceTitulo.js';
 
 export function ResultadoCard({ resultado, contenidoAdicional }) {
   const plataformas = resultado.plataformas ?? [];
-  const visibles = plataformas.slice(0, MAX_LOGOS_POR_CARD);
-  const ocultas = plataformas.length - visibles.length;
   const nombre = resultado.nombre ?? 'Título no disponible';
 
   return (
@@ -41,18 +39,11 @@ export function ResultadoCard({ resultado, contenidoAdicional }) {
           </SectionTitle>
           <DatosTitulo anio={resultado.anio} puntuacion={resultado.puntuacion} />
           {contenidoAdicional && <p className="text-sm text-muted">{contenidoAdicional}</p>}
-          {visibles.length > 0 && (
-            <div className="mt-auto flex items-center gap-1.5 border-t border-border pt-3">
-              {visibles.map((plataforma) => (
-                <span key={plataforma.id} title={plataforma.nombre} className="inline-flex">
-                  <LogoPlataforma plataforma={plataforma} size="small" />
-                </span>
-              ))}
-              {ocultas > 0 && (
-                <span className="font-mono text-xs font-medium text-muted">+{ocultas}</span>
-              )}
-            </div>
-          )}
+          <LogosPlataformas
+            plataformas={plataformas}
+            max={MAX_LOGOS_POR_CARD}
+            className="mt-auto gap-1.5 border-t border-border pt-3"
+          />
         </div>
       </Card>
     </Link>

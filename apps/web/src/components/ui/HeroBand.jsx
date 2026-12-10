@@ -1,12 +1,12 @@
 import { Container } from './Container.jsx';
 
-export function FranjaHero({ fondo, className = '', contenidoClassName = '', children }) {
+export function HeroBand({ background, className = '', contentClassName = '', children }) {
   return (
     <div className={`relative isolate ${className}`}>
       <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
-        {fondo}
+        {background}
       </div>
-      <Container className={contenidoClassName}>{children}</Container>
+      <Container className={contentClassName}>{children}</Container>
     </div>
   );
 }
