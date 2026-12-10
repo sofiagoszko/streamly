@@ -9,6 +9,7 @@ import * as plataformaRepository from '../repositories/plataforma.repository.js'
 import * as sincronizacionRepository from '../repositories/sincronizacion.repository.js';
 import * as tituloRepository from '../repositories/titulo.repository.js';
 import * as authRepository from '../repositories/auth.repository.js';
+import { CANTIDAD_POSTERS_DESTACADOS } from '@buscador/shared/constants';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import { ExternalServiceError, NotFoundError } from '../errors/index.js';
 import { USUARIO } from '../test/fixtures.js';
@@ -18,6 +19,7 @@ vi.mock('../repositories/auth.repository.js');
 vi.mock('../integrations/tmdb.integration.js', () => ({
   obtenerDetalle: vi.fn(),
   obtenerOfertas: vi.fn(),
+  listarTendencias: vi.fn(),
 }));
 
 vi.mock('../repositories/plataforma.repository.js', () => ({
@@ -129,6 +131,91 @@ beforeEach(() => {
   });
   sincronizacionRepository.reservarConsultaDisponibilidad.mockResolvedValue(true);
   sincronizacionRepository.finalizar.mockResolvedValue(undefined);
+});
+
+describe('GET /api/titulos/destacados', () => {
+  function poster(nombre) {
+    return {
+      posterUrlChica: `https://image.tmdb.org/t/p/w185/${nombre}.jpg`,
+      posterUrlGrande: `https://image.tmdb.org/t/p/w342/${nombre}.jpg`,
+    };
+  }
+
+  it('devuelve las URLs de los pósters sin repetir, intercalando películas y series', async () => {
+    tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
+      Promise.resolve(
+        tipo === 'pelicula'
+          ? [poster('peli1'), poster('peli2')]
+          : [poster('serie1'), poster('peli1')],
+      ),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/destacados');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([poster('peli1'), poster('serie1'), poster('peli2')]);
+    expect(response.headers['cache-control']).toBe(
+      `public, max-age=${TMDB_CONFIG.MAX_AGE_DESTACADOS_SEGUNDOS}`,
+    );
+    expect(response.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('si fallan las tendencias de un tipo, devuelve los pósters del otro', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
+      tipo === 'pelicula'
+        ? Promise.reject(new ExternalServiceError('TMDB', new Error('sin conexión')))
+        : Promise.resolve([poster('serie1')]),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/destacados');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([poster('serie1')]);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+
+    consoleError.mockRestore();
+  });
+
+  it('devuelve como máximo la cantidad configurada de pósters', async () => {
+    tmdbIntegration.listarTendencias.mockImplementation(({ tipo }) =>
+      Promise.resolve(
+        Array.from({ length: CANTIDAD_POSTERS_DESTACADOS }, (_, indice) =>
+          poster(`${tipo}${indice}`),
+        ),
+      ),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/destacados');
+
+    expect(response.body.data).toHaveLength(CANTIDAD_POSTERS_DESTACADOS);
+  });
+
+  it('responde 502 cuando TMDB falla', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    tmdbIntegration.listarTendencias.mockRejectedValue(
+      new ExternalServiceError('TMDB', new Error('sin conexión')),
+    );
+
+    const response = await request(createApp()).get('/api/titulos/destacados');
+
+    expect(response.status).toBe(502);
+    expect(response.body.error.code).toBe('EXTERNAL_SERVICE');
+
+    consoleError.mockRestore();
+  });
+
+  it('responde 429 cuando una IP supera el límite de consultas de destacados', async () => {
+    tmdbIntegration.listarTendencias.mockResolvedValue([]);
+    const app = createApp();
+    let response;
+    for (let intento = 0; intento <= TMDB_CONFIG.RATE_LIMIT_DESTACADOS.maxRequests; intento += 1) {
+      response = await request(app).get('/api/titulos/destacados');
+    }
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
+  });
 });
 
 describe('GET /api/titulos/:tipo/:tmdbId', () => {
@@ -382,8 +469,8 @@ describe('GET /api/titulos/:tipo/:tmdbId/disponibilidad', () => {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: enlaceNetflix,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español'],
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
     ]);
 
@@ -394,8 +481,8 @@ describe('GET /api/titulos/:tipo/:tmdbId/disponibilidad', () => {
       expect.objectContaining({
         nombre: 'Netflix',
         deepLink: enlaceNetflix,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español'],
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       }),
       expect.objectContaining({
         nombre: 'Amazon Prime Video',

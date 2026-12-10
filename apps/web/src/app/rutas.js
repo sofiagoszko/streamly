@@ -1,7 +1,8 @@
 import { RUTAS_ENLACE_MAIL } from '@buscador/shared/constants';
 
 export const RUTAS = Object.freeze({
-  BUSQUEDA: '/',
+  INICIO: '/',
+  BUSQUEDA: '/buscar',
   ANIMO: '/segun-tu-animo',
   DETALLE_TITULO: RUTAS_ENLACE_MAIL.DETALLE_TITULO,
   WATCHLIST: '/watchlist',

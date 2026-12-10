@@ -10,6 +10,7 @@ import {
   buscarTitulosPorTexto,
   descubrirTitulos,
   listarGenerosPorTipo,
+  listarTendencias,
   obtenerCreditosCombinados,
   obtenerCreditosPersona,
   obtenerDetalle,
@@ -278,6 +279,53 @@ describe('detalle y disponibilidad de TMDB', () => {
     await expect(obtenerDetalle(TIPO_TITULO.PELICULA, tmdbId)).resolves.toMatchObject({
       generosTmdb: [],
     });
+  });
+
+  it('lista las tendencias de la semana con solo las URLs del póster y las cachea por tipo', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      respuestaFetch({
+        results: [
+          { id: 1, title: 'Dune', poster_path: '/dune.jpg' },
+          { id: 2, title: 'Sin póster', poster_path: null },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(listarTendencias({ tipo: TIPO_TITULO.SERIE })).resolves.toEqual([
+      {
+        posterUrlChica: 'https://image.tmdb.org/t/p/w185/dune.jpg',
+        posterUrlGrande: 'https://image.tmdb.org/t/p/w342/dune.jpg',
+      },
+    ]);
+    await listarTendencias({ tipo: TIPO_TITULO.SERIE });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/3/trending/tv/week');
+    expect(url.searchParams.get('language')).toBe('es-AR');
+  });
+
+  it('descarta de las tendencias las rutas de póster con un formato inesperado', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        respuestaFetch({
+          results: [
+            { poster_path: '/valido.jpg' },
+            { poster_path: 'https://otro.sitio/x.jpg' },
+            { poster_path: '/../x.jpg' },
+            { poster_path: '/script.svg' },
+          ],
+        }),
+      ),
+    );
+
+    const tendencias = await listarTendencias({ tipo: TIPO_TITULO.PELICULA });
+
+    expect(tendencias.map(({ posterUrlGrande }) => posterUrlGrande)).toEqual([
+      'https://image.tmdb.org/t/p/w342/valido.jpg',
+    ]);
   });
 
   it('usa la caché para el detalle del mismo título', async () => {

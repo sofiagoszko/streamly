@@ -2,6 +2,7 @@ const CARD_TONES = {
   surface: 'border-border bg-surface',
   inset: 'border-border bg-background',
   danger: 'border-danger/30 bg-danger-surface',
+  translucent: 'border-border bg-surface/85 backdrop-blur-md',
 };
 
 const CARD_PADDINGS = {
@@ -9,6 +10,7 @@ const CARD_PADDINGS = {
   sm: 'p-3',
   md: 'p-4 sm:p-5',
   lg: 'p-5 sm:p-6',
+  xl: 'p-6 sm:p-10',
 };
 
 export function cardClassName({

@@ -9,45 +9,40 @@ import { ExternalServiceError } from '../errors/index.js';
 import { streamingAvailabilityResponseSchema } from '../models/streamingAvailability.model.js';
 import { createConcurrencyLimiter } from '../utils/concurrencyLimiter.js';
 import { fetchJson } from '../utils/fetchJson.js';
+import { uniqueLanguageCodes } from '../utils/languageCode.js';
 import { validateExternalResponse } from '../utils/validateExternalResponse.js';
 
 const SERVICE = 'Streaming Availability';
-const CODIGOS_IDIOMA_EXCLUIDOS = new Set(['und', 'zxx', 'mul', 'mis']);
-const nombresIdiomaEnEspanol = new Intl.DisplayNames(['es'], {
-  type: 'language',
-  fallback: 'none',
-});
 const limitarConcurrencia = createConcurrencyLimiter(
   STREAMING_AVAILABILITY_CONFIG.MAX_CONCURRENT_REQUESTS,
 );
 
-function formatearNombreIdioma(codigo) {
-  if (typeof codigo !== 'string') {
-    return null;
-  }
-  const base = codigo.trim().split(/[-_]/)[0].toLowerCase();
-  if (!/^[a-z]{2,3}$/.test(base) || CODIGOS_IDIOMA_EXCLUIDOS.has(base)) {
-    return null;
-  }
-
-  try {
-    const nombre = nombresIdiomaEnEspanol.of(base);
-    if (!nombre || nombre.toLowerCase() === base) {
-      return null;
-    }
-    return nombre.charAt(0).toUpperCase() + nombre.slice(1);
-  } catch {
-    return null;
-  }
+function normalizarIdiomas(items, extraerCodigo) {
+  return Array.isArray(items) ? uniqueLanguageCodes(items.map(extraerCodigo)) : [];
 }
 
-function normalizarIdiomas(items, extraerCodigo) {
-  if (!Array.isArray(items)) {
-    return [];
-  }
-  return [
-    ...new Set(items.map((item) => formatearNombreIdioma(extraerCodigo(item))).filter(Boolean)),
-  ];
+function extraerIdiomas(opcion) {
+  return {
+    audios: normalizarIdiomas(opcion?.audios, (audio) => audio?.language),
+    subtitulos: normalizarIdiomas(
+      opcion?.subtitles,
+      (subtitulo) => subtitulo?.locale?.language ?? subtitulo?.language,
+    ),
+  };
+}
+
+function normalizarOpcion(opcion) {
+  const servicio = opcion?.service?.id;
+  return {
+    servicio: typeof servicio === 'string' ? servicio : null,
+    tipoOferta: TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[opcion?.type] ?? null,
+    deepLink: httpUrlSchema.safeParse(opcion?.link).data ?? null,
+    ...extraerIdiomas(opcion),
+  };
+}
+
+function esOfertaReconocida({ servicio, tipoOferta }) {
+  return Boolean(servicio && tipoOferta);
 }
 
 async function consultar({ tipo, tmdbId, region }) {
@@ -89,28 +84,14 @@ function normalizarOpciones(response, region) {
   }
 
   return opciones
-    .map((opcion) => {
-      const servicio = opcion?.service?.id;
-      const tipoOferta = TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[opcion?.type];
-      const deepLink = httpUrlSchema.safeParse(opcion?.link).data;
-
-      return typeof servicio === 'string' && tipoOferta && deepLink
-        ? {
-            servicio,
-            tipoOferta,
-            deepLink,
-            audios: normalizarIdiomas(opcion?.audios, (audio) => audio?.language),
-            subtitulos: normalizarIdiomas(
-              opcion?.subtitles,
-              (subtitulo) => subtitulo?.locale?.language ?? subtitulo?.language,
-            ),
-          }
-        : null;
-    })
-    .filter(Boolean);
+    .map(normalizarOpcion)
+    .filter((opcion) => esOfertaReconocida(opcion) && opcion.deepLink);
 }
 
-/** Devuelve las ofertas de Streaming Availability para el job de sincronización. */
+/**
+ * Ofertas para el job de sincronización: [{ servicio, tipoOferta, deepLink, audios, subtitulos }].
+ * deepLink es null si el enlace no es http(s).
+ */
 export function obtenerOfertas({ tipo, tmdbId, region }) {
   return limitarConcurrencia(async () => {
     const response = await consultar({ tipo, tmdbId, region });
@@ -123,7 +104,9 @@ export function obtenerOfertas({ tipo, tmdbId, region }) {
       response,
       SERVICE,
     );
-    return resultado.streamingOptions[region.toLowerCase()] ?? [];
+    return (resultado.streamingOptions[region.toLowerCase()] ?? [])
+      .map(normalizarOpcion)
+      .filter(esOfertaReconocida);
   });
 }
 

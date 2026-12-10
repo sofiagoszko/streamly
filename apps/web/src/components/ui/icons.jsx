@@ -9,10 +9,12 @@ import {
   ChevronRight,
   Circle,
   CircleAlert,
+  Clock,
   Eye,
   EyeOff,
   Globe,
   Key,
+  Languages,
   LoaderCircle,
   Lock,
   Mail,
@@ -59,6 +61,7 @@ export const CheckIcon = createIcon(Check);
 export const BookmarkIcon = createIcon(Bookmark);
 export const CircleIcon = createIcon(Circle);
 export const AlertIcon = createIcon(CircleAlert);
+export const ClockIcon = createIcon(Clock);
 export const SunIcon = createIcon(Sun);
 export const MoonIcon = createIcon(Moon);
 export const MenuIcon = createIcon(Menu);
@@ -77,6 +80,7 @@ export const ArrowRightIcon = createIcon(ArrowRight);
 export const ArrowUpRightIcon = createIcon(ArrowUpRight);
 export const FiltersIcon = createIcon(SlidersHorizontal);
 export const GlobeIcon = createIcon(Globe);
+export const LanguagesIcon = createIcon(Languages);
 export const PlusIcon = createIcon(Plus);
 export const StarIcon = createIcon(Star);
 export const ChartIcon = createIcon(ChartNoAxesColumn);

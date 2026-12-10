@@ -1,7 +1,13 @@
 import { request } from '../../services/api.service.js';
+import { rutaRecursoTitulo } from '../../utils/rutaRecursoTitulo.js';
+import { RUTA_API_TITULOS } from './detalle.constants.js';
 
 function rutaTitulo(tipo, tmdbId) {
-  return `/titulos/${encodeURIComponent(tipo)}/${encodeURIComponent(tmdbId)}`;
+  return rutaRecursoTitulo(RUTA_API_TITULOS, tipo, tmdbId);
+}
+
+export function listarPostersDestacados({ signal } = {}) {
+  return request(`${RUTA_API_TITULOS}/destacados`, { signal });
 }
 
 export function obtenerDetalleTitulo({ tipo, tmdbId, signal }) {

@@ -143,6 +143,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function buscarListaSuscripcion() {
+  return screen.findByRole('list', { name: 'Plataformas disponibles: Suscripción' });
+}
+
 async function abrirSelectorRegiones() {
   fireEvent.click(await screen.findByRole('button', { name: /Agregar región/ }));
 }
@@ -163,6 +167,17 @@ describe('PaginaDetalleTitulo', () => {
       .filter(([input]) => new URL(input.toString()).pathname === '/api/watchlist/pelicula/1')
       .map(([, options]) => options.method ?? 'GET');
     expect(solicitudesWatchlist).toEqual(['GET', 'PUT', 'DELETE']);
+  });
+
+  it('sin sesión, el marcador de la watchlist lleva a iniciar sesión', async () => {
+    configurarFetch();
+
+    renderDetalle();
+
+    expect(
+      await screen.findByRole('link', { name: 'Iniciá sesión para guardar este título' }),
+    ).toHaveAttribute('href', '/iniciar-sesion');
+    expect(screen.queryByRole('button', { name: /watchlist/ })).not.toBeInTheDocument();
   });
 
   it('muestra el estado persistido si falla el alta pero la API confirma que se guardó', async () => {
@@ -189,8 +204,12 @@ describe('PaginaDetalleTitulo', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dune' })).toBeInTheDocument();
     expect(screen.getByText('En un futuro lejano...')).toBeInTheDocument();
-    expect(screen.getByText('2021')).toBeInTheDocument();
-    expect(screen.getByText('8.1/10')).toBeInTheDocument();
+    const [terminoAnio, terminoTmdb] = screen.getAllByRole('term');
+    const [anio, puntuacionTmdb] = screen.getAllByRole('definition');
+    expect(terminoAnio).toHaveTextContent('Año');
+    expect(anio).toHaveTextContent('2021');
+    expect(terminoTmdb).toHaveTextContent('Puntuación en TMDB');
+    expect(puntuacionTmdb).toHaveTextContent('8.1/10');
     expect(screen.getByRole('img', { name: 'Póster de Dune' })).toHaveAttribute(
       'src',
       detallePelicula.posterUrl,
@@ -461,7 +480,7 @@ describe('PaginaDetalleTitulo', () => {
       expect(
         await screen.findByRole('heading', { level: 2, name: /Plataformas disponibles/i }),
       ).toBeInTheDocument();
-      expect(await screen.findByText('Netflix')).toBeInTheDocument();
+      expect(within(await buscarListaSuscripcion()).getByText('Netflix')).toBeInTheDocument();
       const link = screen.getByRole('link', { name: /Netflix/i });
       expect(link).toHaveAttribute('href', 'https://www.netflix.com');
       expect(screen.getByRole('img', { name: /Logo de Netflix/i })).toBeInTheDocument();
@@ -490,8 +509,9 @@ describe('PaginaDetalleTitulo', () => {
 
       renderDetalle();
 
-      expect(await screen.findByText('Netflix')).toBeInTheDocument();
-      expect(screen.getByText('Amazon Prime Video')).toBeInTheDocument();
+      const lista = await buscarListaSuscripcion();
+      expect(within(lista).getByText('Netflix')).toBeInTheDocument();
+      expect(within(lista).getByText('Amazon Prime Video')).toBeInTheDocument();
     });
 
     it('abre la ficha del título en la plataforma elegida cuando hay deep link', async () => {
@@ -708,93 +728,166 @@ describe('PaginaDetalleTitulo', () => {
 
       fireEvent.click(botonReintentar);
 
-      expect(await screen.findByText('Netflix')).toBeInTheDocument();
+      expect(within(await buscarListaSuscripcion()).getByText('Netflix')).toBeInTheDocument();
     });
   });
 
   describe('Idiomas disponibles en la ficha (HU3)', () => {
-    it('muestra los idiomas de audio y de subtítulos en español para cada plataforma', async () => {
+    const NETFLIX = {
+      id: 1,
+      tmdbProviderId: 8,
+      nombre: 'Netflix',
+      logoPath: '/netflix.jpg',
+      urlHome: 'https://www.netflix.com',
+      deepLink: 'https://www.netflix.com/title/1',
+    };
+    const PRIME = {
+      id: 2,
+      tmdbProviderId: 119,
+      nombre: 'Amazon Prime Video',
+      logoPath: '/prime.jpg',
+      urlHome: 'https://www.primevideo.com',
+      deepLink: 'https://www.primevideo.com/detail/1',
+    };
+
+    function usarIdiomasNavegador(idiomas) {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(idiomas);
+    }
+
+    function idiomasDe(nombreLista) {
+      return within(screen.getByRole('list', { name: nombreLista }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    }
+
+    async function abrirIdiomas() {
+      fireEvent.click(await screen.findByRole('button', { name: /Idiomas disponibles/ }));
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('arranca cerrado y se abre al presionar su botón', async () => {
       configurarFetch(
         detallePelicula,
-        respuestaDisponibilidad('AR', [
-          {
-            id: 1,
-            tmdbProviderId: 8,
-            nombre: 'Netflix',
-            logoPath: '/netflix.jpg',
-            urlHome: 'https://www.netflix.com',
-            deepLink: 'https://www.netflix.com/title/1',
-            audios: ['Español', 'Inglés'],
-            subtitulos: ['Español', 'Portugués'],
-          },
-          {
-            id: 2,
-            tmdbProviderId: 119,
-            nombre: 'Amazon Prime Video',
-            logoPath: '/prime.jpg',
-            urlHome: 'https://www.primevideo.com',
-            deepLink: 'https://www.primevideo.com/detail/1',
-            audios: ['Inglés'],
-            subtitulos: [],
-          },
-        ]),
+        respuestaDisponibilidad('AR', [{ ...NETFLIX, audios: ['es'], subtitulos: ['es'] }]),
       );
 
       renderDetalle();
 
-      const lista = await screen.findByRole('list', {
-        name: 'Plataformas disponibles: Suscripción',
-      });
-      const [itemNetflix, itemPrime] = within(lista).getAllByRole('listitem');
+      const boton = await screen.findByRole('button', { name: /Idiomas disponibles/ });
+      expect(boton).toHaveAttribute('aria-expanded', 'false');
+      expect(boton).toHaveTextContent('Audio y subtítulos de cada plataforma');
 
-      expect(within(itemNetflix).getByText('Netflix')).toBeInTheDocument();
-      expect(within(itemNetflix).getByText('Español, Inglés')).toBeInTheDocument();
-      expect(within(itemNetflix).getByText('Español, Portugués')).toBeInTheDocument();
+      fireEvent.click(boton);
 
-      expect(within(itemPrime).getByText('Amazon Prime Video')).toBeInTheDocument();
-      expect(within(itemPrime).getByText('Inglés')).toBeInTheDocument();
-      expect(within(itemPrime).getByText('No disponibles')).toBeInTheDocument();
+      expect(boton).toHaveAttribute('aria-expanded', 'true');
+      expect(document.getElementById(boton.getAttribute('aria-controls'))).toContainElement(
+        screen.getByRole('radio', { name: 'Netflix' }),
+      );
     });
 
-    it('muestra "Idiomas no disponibles" cuando una plataforma no tiene información de idiomas', async () => {
+    it('muestra audio y subtítulos de la plataforma elegida, con el idioma del usuario primero', async () => {
+      usarIdiomasNavegador(['es-AR', 'en']);
       configurarFetch(
         detallePelicula,
         respuestaDisponibilidad('AR', [
-          {
-            id: 1,
-            tmdbProviderId: 8,
-            nombre: 'Netflix',
-            logoPath: '/netflix.jpg',
-            urlHome: 'https://www.netflix.com',
-            deepLink: 'https://www.netflix.com/title/1',
-            audios: ['Español'],
-            subtitulos: ['Español'],
-          },
-          {
-            id: 2,
-            tmdbProviderId: 119,
-            nombre: 'Amazon Prime Video',
-            logoPath: '/prime.jpg',
-            urlHome: 'https://www.primevideo.com',
-            deepLink: null,
-            audios: [],
-            subtitulos: [],
-          },
+          { ...NETFLIX, audios: ['en', 'es'], subtitulos: ['pt', 'es'] },
+          { ...PRIME, audios: ['en'], subtitulos: [] },
         ]),
       );
 
       renderDetalle();
+      await abrirIdiomas();
 
-      const lista = await screen.findByRole('list', {
-        name: 'Plataformas disponibles: Suscripción',
-      });
-      const [itemNetflix, itemPrime] = within(lista).getAllByRole('listitem');
+      expect(screen.getByRole('radio', { name: 'Netflix' })).toBeChecked();
+      expect(idiomasDe(/^Audio/)).toEqual(['Español (tu idioma)', 'Inglés']);
+      expect(idiomasDe(/^Subtítulos/)).toEqual(['Español (tu idioma)', 'Portugués']);
 
-      expect(within(itemNetflix).queryByText('Idiomas no disponibles')).not.toBeInTheDocument();
-      expect(within(itemPrime).getByText('Idiomas no disponibles')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('radio', { name: 'Amazon Prime Video' }));
+
+      expect(screen.getByRole('radio', { name: 'Amazon Prime Video' })).toBeChecked();
+      expect(idiomasDe(/^Audio/)).toEqual(['Inglés']);
+      expect(screen.queryByRole('list', { name: /^Subtítulos/ })).not.toBeInTheDocument();
+      expect(screen.getByText('No disponible')).toBeInTheDocument();
     });
 
-    it('sigue mostrando la disponibilidad e indica que los idiomas no están disponibles por el momento cuando se alcanzó el límite diario', async () => {
+    it('toma el idioma del navegador aunque no sea el de la aplicación', async () => {
+      usarIdiomasNavegador(['en-US']);
+      configurarFetch(
+        detallePelicula,
+        respuestaDisponibilidad('AR', [{ ...NETFLIX, audios: ['es', 'fr', 'en'], subtitulos: [] }]),
+      );
+
+      renderDetalle();
+      await abrirIdiomas();
+
+      expect(idiomasDe(/^Audio/)).toEqual(['Inglés (tu idioma)', 'Español', 'Francés']);
+    });
+
+    it('muestra los primeros idiomas y el resto con «Ver más»', async () => {
+      usarIdiomasNavegador(['es-AR']);
+      const audios = ['es', 'en', 'pt', 'fr', 'it', 'de', 'ja', 'ko', 'zh', 'ru'];
+      configurarFetch(
+        detallePelicula,
+        respuestaDisponibilidad('AR', [{ ...NETFLIX, audios, subtitulos: ['es'] }]),
+      );
+
+      renderDetalle();
+      await abrirIdiomas();
+
+      const verMas = screen.getByRole('button', { name: /Ver más \(2\)/ });
+      expect(verMas).toHaveAttribute('aria-expanded', 'false');
+      expect(idiomasDe(/^Audio/)).toHaveLength(8);
+
+      fireEvent.click(verMas);
+
+      expect(screen.getByRole('button', { name: /Ver menos/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(idiomasDe(/^Audio/)).toHaveLength(audios.length);
+    });
+
+    it('distingue las plataformas sin idiomas de las que no se pudieron consultar', async () => {
+      const DISNEY = {
+        id: 3,
+        tmdbProviderId: 337,
+        nombre: 'Disney Plus',
+        logoPath: '/disney.jpg',
+        urlHome: 'https://www.disneyplus.com',
+        deepLink: 'https://www.disneyplus.com/movies/1',
+      };
+      configurarFetch(
+        detallePelicula,
+        respuestaDisponibilidad('AR', [
+          { ...NETFLIX, audios: ['es'], subtitulos: ['es'] },
+          { ...PRIME, audios: null, subtitulos: null },
+          { ...DISNEY, audios: [], subtitulos: [] },
+        ]),
+      );
+
+      renderDetalle();
+      await abrirIdiomas();
+
+      expect(screen.getByRole('list', { name: /^Audio/ })).toBeInTheDocument();
+      expect(screen.queryByText('Idioma no disponible')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Amazon Prime Video' }));
+
+      expect(screen.getByText('No pudimos consultar los idiomas por ahora.')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: /^Audio/ })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Disney Plus' }));
+
+      expect(screen.getByText('Idioma no disponible')).toBeInTheDocument();
+      expect(
+        screen.queryByText('No pudimos consultar los idiomas por ahora.'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('sigue mostrando la disponibilidad y avisa que no se pudieron consultar los idiomas cuando se alcanzó el límite diario', async () => {
       configurarFetch(
         detallePelicula,
         respuestaDisponibilidad('AR', [
@@ -825,10 +918,28 @@ describe('PaginaDetalleTitulo', () => {
 
       expect(await screen.findByRole('link', { name: 'Ir a Netflix' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Ir a Amazon Prime Video' })).toBeInTheDocument();
+      await abrirIdiomas();
+      expect(screen.getByRole('radio', { name: 'Netflix' })).toBeChecked();
+      expect(screen.getByText('No pudimos consultar los idiomas por ahora.')).toBeInTheDocument();
+      expect(screen.queryByText('Idioma no disponible')).not.toBeInTheDocument();
+    });
+
+    it('avisa que no hay idiomas de la plataforma en una región donde no se consultan', async () => {
+      configurarFetch(
+        detallePelicula,
+        respuestaDisponibilidad('NZ', [{ ...NETFLIX, audios: null, subtitulos: null }]),
+        { region: 'NZ', source: 'ip' },
+      );
+
+      renderDetalle();
+      await abrirIdiomas();
+
       expect(
-        screen.getByText('Los idiomas no están disponibles por el momento.'),
+        screen.getByText('No tenemos los idiomas de esta plataforma en tu región.'),
       ).toBeInTheDocument();
-      expect(screen.queryByText('Idiomas no disponibles')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('No pudimos consultar los idiomas por ahora.'),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -970,7 +1081,7 @@ describe('PaginaDetalleTitulo', () => {
 
       renderDetalle();
 
-      expect(await screen.findByText('Netflix')).toBeInTheDocument();
+      expect(within(await buscarListaSuscripcion()).getByText('Netflix')).toBeInTheDocument();
       expect(screen.getByText(/Datos de disponibilidad provistos por/i)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'JustWatch' })).toHaveAttribute(
         'href',

@@ -1,11 +1,13 @@
 import { request } from '../../services/api.service.js';
+import { rutaRecursoTitulo } from '../../utils/rutaRecursoTitulo.js';
+import { RUTA_API_WATCHLIST } from './watchlist.constants.js';
 
 function rutaTitulo(tipo, tmdbId) {
-  return `/watchlist/${encodeURIComponent(tipo)}/${encodeURIComponent(tmdbId)}`;
+  return rutaRecursoTitulo(RUTA_API_WATCHLIST, tipo, tmdbId);
 }
 
 export function listarWatchlist({ pagina, signal } = {}) {
-  return request('/watchlist', { params: { pagina }, signal });
+  return request(RUTA_API_WATCHLIST, { params: { pagina }, signal });
 }
 
 export function obtenerEstadoWatchlist({ tipo, tmdbId, signal }) {

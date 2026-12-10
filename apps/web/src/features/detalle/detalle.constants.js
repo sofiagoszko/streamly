@@ -1,5 +1,7 @@
 import { NOMBRES_REGION, TIPO_OFERTA } from '@buscador/shared/constants';
 
+export const RUTA_API_TITULOS = '/titulos';
+
 export const ETIQUETAS_OFERTA = Object.freeze({
   [TIPO_OFERTA.SUSCRIPCION]: 'Suscripción',
   [TIPO_OFERTA.GRATIS]: 'Gratis',
@@ -7,6 +9,8 @@ export const ETIQUETAS_OFERTA = Object.freeze({
   [TIPO_OFERTA.ALQUILER]: 'Alquiler',
   [TIPO_OFERTA.COMPRA]: 'Compra',
 });
+
+export const MAX_IDIOMAS_VISIBLES = 8;
 
 export function formatearNombreRegion(codigo) {
   const nombre = NOMBRES_REGION[codigo];

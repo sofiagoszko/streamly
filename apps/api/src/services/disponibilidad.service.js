@@ -1,7 +1,6 @@
 import { env } from '../config/env.config.js';
 import {
   STREAMING_AVAILABILITY_CONFIG,
-  TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY,
   TMDB_PROVIDER_ID_POR_SERVICIO,
 } from '../config/streamingAvailability.config.js';
 import { DatabaseError } from '../errors/index.js';
@@ -14,6 +13,7 @@ import * as sincronizacionRepository from '../repositories/sincronizacion.reposi
 import * as verificacionDisponibilidadRepository from '../repositories/verificacionDisponibilidad.repository.js';
 import * as watchlistRepository from '../repositories/watchlist.repository.js';
 import { getUtcDayWindow } from '../utils/date.js';
+import { uniqueLanguageCodes } from '../utils/languageCode.js';
 import { esDeepLinkDePlataforma } from './deepLink.validator.js';
 
 const FUENTE_DATOS = STREAMING_AVAILABILITY_CONFIG.FUENTE_SINCRONIZACION;
@@ -64,18 +64,23 @@ function mapearOfertas({
   const existentesPorClave = new Map(existentes.map((oferta) => [claveOferta(oferta), oferta]));
   const ofertasUnicas = new Map();
 
-  for (const oferta of ofertas) {
-    const tmdbProviderId = TMDB_PROVIDER_ID_POR_SERVICIO[oferta.service.id];
-    const tipoOferta = TIPO_OFERTA_POR_TIPO_STREAMING_AVAILABILITY[oferta.type];
+  for (const { servicio, tipoOferta, deepLink: enlace, audios, subtitulos } of ofertas) {
+    const tmdbProviderId = TMDB_PROVIDER_ID_POR_SERVICIO[servicio];
     const plataforma = plataformasPorProvider.get(tmdbProviderId);
 
-    if (!plataforma || !tipoOferta) {
+    if (!plataforma) {
       continue;
     }
-    const deepLink = esDeepLinkDePlataforma(oferta.link, { tmdbProviderId }) ? oferta.link : null;
+    const deepLink = esDeepLinkDePlataforma(enlace, { tmdbProviderId }) ? enlace : null;
 
     const clave = claveOferta({ plataformaId: plataforma.id, tipoOferta });
-    if (ofertasUnicas.has(clave)) {
+    const repetida = ofertasUnicas.get(clave);
+    if (repetida) {
+      ofertasUnicas.set(clave, {
+        ...repetida,
+        audios: uniqueLanguageCodes([...repetida.audios, ...audios]),
+        subtitulos: uniqueLanguageCodes([...repetida.subtitulos, ...subtitulos]),
+      });
       continue;
     }
 
@@ -90,6 +95,8 @@ function mapearOfertas({
       detectadaEn: existente?.vigente ? existente.detectadaEn : ahora,
       verificadaEn: ahora,
       vigente: true,
+      audios,
+      subtitulos,
     });
   }
 

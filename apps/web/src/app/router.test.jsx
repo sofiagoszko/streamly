@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderRoute } from '../test/renderRoute.jsx';
+import { RUTAS } from './rutas.js';
 
 const resultadoDune = {
   tmdbId: 1,
@@ -17,12 +18,20 @@ const detalleDune = {
   sinopsis: 'En un futuro lejano...',
 };
 
-function configurarFetch() {
+function configurarFetch({ user = null } = {}) {
   const fetchMock = vi.fn((input) => {
     const url = new URL(input.toString(), window.location.origin);
 
     if (url.pathname === '/api/auth/session') {
-      return Promise.resolve({ ok: true, json: async () => ({ data: { user: null } }) });
+      return Promise.resolve({ ok: true, json: async () => ({ data: { user } }) });
+    }
+
+    if (url.pathname === '/api/titulos/destacados') {
+      return Promise.resolve({ ok: true, json: async () => ({ data: [] }) });
+    }
+
+    if (url.pathname === '/api/plataformas/propias') {
+      return Promise.resolve({ ok: true, json: async () => ({ data: [] }) });
     }
 
     if (url.pathname === '/api/region') {
@@ -65,12 +74,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('entrada a la aplicación', () => {
+  it('sin sesión lleva al inicio de sesión', async () => {
+    configurarFetch();
+
+    const router = renderRoute(RUTAS.INICIO);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(RUTAS.INICIAR_SESION);
+  });
+
+  it('con sesión lleva al buscador', async () => {
+    configurarFetch({ user: { id: 'u1', email: 'ana@mail.com' } });
+
+    const router = renderRoute(RUTAS.INICIO);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(RUTAS.BUSQUEDA));
+    expect(await screen.findByLabelText('Título')).toBeInTheDocument();
+  });
+
+  it('conserva una búsqueda compartida aunque no haya sesión', async () => {
+    configurarFetch();
+
+    const router = renderRoute(`${RUTAS.INICIO}?q=Dune`);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(RUTAS.BUSQUEDA));
+    expect(router.state.location.search).toBe('?q=Dune');
+  });
+
+  it('desde el inicio de sesión permite explorar sin cuenta', async () => {
+    configurarFetch();
+    const user = userEvent.setup();
+    const router = renderRoute(RUTAS.INICIAR_SESION);
+
+    await user.click(await screen.findByRole('link', { name: 'Explorar sin cuenta' }));
+
+    expect(router.state.location.pathname).toBe(RUTAS.BUSQUEDA);
+    expect(screen.getByLabelText('Título')).toBeInTheDocument();
+  });
+});
+
 describe('router de la aplicación', () => {
   it('navega de una tarjeta a la ficha y restaura la búsqueda desde la URL al volver', async () => {
     const fetchMock = configurarFetch();
     const user = userEvent.setup();
 
-    renderRoute('/');
+    renderRoute(RUTAS.BUSQUEDA);
 
     await user.type(screen.getByLabelText('Título'), 'Dune');
     await user.click(screen.getByRole('button', { name: 'Buscar' }));
@@ -107,7 +158,7 @@ describe('router de la aplicación', () => {
       }),
     );
 
-    const router = renderRoute('/');
+    const router = renderRoute(RUTAS.BUSQUEDA);
 
     await user.type(screen.getByLabelText('Título'), 'Dune');
     await user.click(screen.getByRole('button', { name: 'Filtros' }));

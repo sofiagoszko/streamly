@@ -12,16 +12,12 @@ import * as sincronizacionRepository from '../repositories/sincronizacion.reposi
 import * as tituloRepository from '../repositories/titulo.repository.js';
 import { claveOferta } from '../models/disponibilidad.model.js';
 import { getUtcDayWindow } from '../utils/date.js';
+import { uniqueLanguageCodes } from '../utils/languageCode.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 import { esDeepLinkDePlataforma } from './deepLink.validator.js';
 
 const deepLinksCache = createTtlCache({
   ttlMs: STREAMING_AVAILABILITY_CONFIG.CACHE_TTL_MS,
-  maxEntries: STREAMING_AVAILABILITY_CONFIG.CACHE_MAX_ENTRIES,
-});
-
-const idiomasCache = createTtlCache({
-  ttlMs: STREAMING_AVAILABILITY_CONFIG.VIGENCIA_DEEP_LINK_MS,
   maxEntries: STREAMING_AVAILABILITY_CONFIG.CACHE_MAX_ENTRIES,
 });
 
@@ -123,8 +119,8 @@ function elegirDatosOferta({ plataforma, tipoOferta }, opciones) {
 
   return {
     deepLink: coincidentes[0]?.deepLink ?? null,
-    audios: [...new Set(coincidentes.flatMap((opcion) => opcion.audios ?? []))],
-    subtitulos: [...new Set(coincidentes.flatMap((opcion) => opcion.subtitulos ?? []))],
+    audios: uniqueLanguageCodes(coincidentes.flatMap((opcion) => opcion.audios ?? [])),
+    subtitulos: uniqueLanguageCodes(coincidentes.flatMap((opcion) => opcion.subtitulos ?? [])),
   };
 }
 
@@ -144,14 +140,14 @@ async function leerVigentes({ tipo, tmdbId, region, enlazables }) {
         ({ plataformaId, verificadaEn }) =>
           plataformas.has(plataformaId) && verificadaEn.getTime() > limite,
       )
-      .map(({ plataformaId, tipoOferta, deepLink }) => [
+      .map(({ plataformaId, tipoOferta, deepLink, audios, subtitulos }) => [
         claveOferta({ plataformaId, tipoOferta }),
         {
           deepLink: esDeepLinkDePlataforma(deepLink, plataformas.get(plataformaId))
             ? deepLink
             : null,
-          audios: null,
-          subtitulos: null,
+          audios,
+          subtitulos,
         },
       ]),
   );
@@ -164,19 +160,9 @@ function estanCompletos(guardados, enlazables) {
   );
 }
 
-function combinarConIdiomas(guardados, idiomas) {
-  return new Map(
-    [...guardados.entries()].map(([clave, guardado]) => {
-      const datosIdiomas = idiomas.get(clave);
-      return [
-        clave,
-        {
-          deepLink: guardado.deepLink,
-          audios: datosIdiomas?.audios ?? [],
-          subtitulos: datosIdiomas?.subtitulos ?? [],
-        },
-      ];
-    }),
+function tienenIdiomas(guardados) {
+  return [...guardados.values()].every(
+    ({ audios, subtitulos }) => Array.isArray(audios) && Array.isArray(subtitulos),
   );
 }
 
@@ -192,28 +178,29 @@ async function guardar({ tipo, tmdbId, region, enlazables, datosPorOferta }) {
   const { id: tituloId } = await tituloRepository.guardarDesdeTmdb(titulo);
   const verificadaEn = new Date();
   await disponibilidadRepository.guardarDeepLinks(
-    enlazables.map(({ plataforma, tipoOferta }) => ({
-      tituloId,
-      plataformaId: plataforma.id,
-      region,
-      tipoOferta,
-      deepLink:
-        datosPorOferta.get(claveOferta({ plataformaId: plataforma.id, tipoOferta }))?.deepLink ??
-        null,
-      fuenteId,
-      verificadaEn,
-    })),
+    enlazables.map(({ plataforma, tipoOferta }) => {
+      const datos = datosPorOferta.get(claveOferta({ plataformaId: plataforma.id, tipoOferta }));
+      return {
+        tituloId,
+        plataformaId: plataforma.id,
+        region,
+        tipoOferta,
+        deepLink: datos?.deepLink ?? null,
+        fuenteId,
+        verificadaEn,
+        audios: datos?.audios ?? [],
+        subtitulos: datos?.subtitulos ?? [],
+      };
+    }),
   );
 }
 
 async function resolverDeepLinks({ tipo, tmdbId, region, enlazables }) {
-  const clave = `${tipo}:${tmdbId}:${region}`;
   const guardados = await leerVigentes({ tipo, tmdbId, region, enlazables });
   const completos = estanCompletos(guardados, enlazables);
-  const idiomas = idiomasCache.get(clave);
 
-  if (completos && idiomas) {
-    return { datosPorOferta: combinarConIdiomas(guardados, idiomas), idiomasDisponibles: true };
+  if (completos && tienenIdiomas(guardados)) {
+    return { datosPorOferta: guardados, idiomasDisponibles: true };
   }
 
   const limite = completos
@@ -242,7 +229,6 @@ async function resolverDeepLinks({ tipo, tmdbId, region, enlazables }) {
       elegirDatosOferta(oferta, opciones),
     ]),
   );
-  idiomasCache.set(clave, datosPorOferta);
 
   try {
     await guardar({ tipo, tmdbId, region, enlazables, datosPorOferta });
@@ -287,8 +273,13 @@ export async function agregarDeepLinks({ tipo, tmdbId, region, ofertas }) {
  */
 export async function agregarDeepLinksGuardados({ tipo, tmdbId, region, ofertas }) {
   const enlazables = listarOfertasEnlazables(ofertas);
-  const datosPorOferta =
-    enlazables.length === 0 ? new Map() : await leerVigentes({ tipo, tmdbId, region, enlazables });
+  if (enlazables.length === 0) {
+    return asignarDeepLinks(ofertas, { datosPorOferta: new Map(), idiomasDisponibles: true });
+  }
 
-  return asignarDeepLinks(ofertas, { datosPorOferta, idiomasDisponibles: false });
+  const guardados = await leerVigentes({ tipo, tmdbId, region, enlazables });
+  return asignarDeepLinks(ofertas, {
+    datosPorOferta: guardados,
+    idiomasDisponibles: estanCompletos(guardados, enlazables) && tienenIdiomas(guardados),
+  });
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MIN_CANTIDAD_TEXTO_BUSCADO, PERIODO_METRICAS } from '@buscador/shared/constants';
@@ -77,6 +77,10 @@ function tarjeta(nombre) {
 beforeEach(() => {
   vi.resetAllMocks();
 });
+
+beforeAll(() =>
+  Promise.all([import('./PaginaAdministracion.jsx'), import('./PestanaMetricas.jsx')]),
+);
 
 describe('Pestaña de métricas del panel de administración', () => {
   it('muestra los totales con los nuevos del período y los rankings', async () => {

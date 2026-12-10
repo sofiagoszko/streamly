@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TIPOS_TITULO } from '@buscador/shared/constants';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
+import { tmdbImageUrlSchema } from './tmdb.model.js';
 
 export const TITULO_COLUMNS =
   'id, tmdb_id, tipo, nombre, anio, sinopsis, poster_path, puntuacion, generos_tmdb, actualizado_en';
@@ -47,8 +48,12 @@ export const tituloSchema = z.object({
   tipo: z.enum(TIPOS_TITULO),
   nombre: z.string().nullable(),
   sinopsis: z.string().nullable(),
-  posterUrl: z.url().nullable(),
+  posterUrl: tmdbImageUrlSchema.nullable(),
   anio: z.number().int().nullable(),
   puntuacion: z.number().min(0).max(10).nullable(),
   generosTmdb: z.array(z.number().int().positive()).nullable().default(null),
 });
+
+export const tendenciasSchema = z.array(
+  z.object({ posterUrlChica: tmdbImageUrlSchema, posterUrlGrande: tmdbImageUrlSchema }),
+);

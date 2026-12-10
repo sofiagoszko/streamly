@@ -5,6 +5,7 @@ import { MainLayout } from './MainLayout.jsx';
 import { SessionContext } from '../contexts/session/SessionContext.js';
 import { RegionContext } from '../contexts/region/RegionContext.js';
 import { ThemeContext } from '../contexts/theme/ThemeContext.js';
+import { RUTAS } from './rutas.js';
 
 function renderLayout({ user = null } = {}) {
   const router = createMemoryRouter([
@@ -47,7 +48,7 @@ describe('MainLayout', () => {
     renderLayout();
 
     const inicio = screen.getByRole('link', { name: 'Streamly, ir al inicio' });
-    expect(inicio).toHaveAttribute('href', '/');
+    expect(inicio).toHaveAttribute('href', RUTAS.BUSQUEDA);
     expect(inicio.querySelector('img')).toBeInTheDocument();
   });
 

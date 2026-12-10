@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { APP_NAME } from '../../config/app.config.js';
+import { RUTAS } from '../../app/rutas.js';
 import { LogoInicio } from './LogoInicio.jsx';
 
 function renderLogoInicio(props) {
@@ -17,7 +18,7 @@ describe('LogoInicio', () => {
     renderLogoInicio();
 
     const inicio = screen.getByRole('link', { name: `${APP_NAME}, ir al inicio` });
-    expect(inicio).toHaveAttribute('href', '/');
+    expect(inicio).toHaveAttribute('href', RUTAS.BUSQUEDA);
     expect(inicio).toHaveTextContent(APP_NAME);
   });
 

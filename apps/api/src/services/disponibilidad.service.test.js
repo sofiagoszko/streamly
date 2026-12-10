@@ -135,14 +135,18 @@ describe('sincronizarDisponibilidad', () => {
     ]);
     streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
       {
-        service: { id: 'netflix' },
-        type: 'subscription',
-        link: 'https://www.netflix.com/title/1',
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
       {
-        service: { id: 'disney' },
-        type: 'subscription',
-        link: 'https://www.disneyplus.com/movies/1',
+        servicio: 'disney',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.disneyplus.com/movies/1',
+        audios: [],
+        subtitulos: [],
       },
     ]);
     disponibilidadRepository.listarPorTituloYRegion.mockResolvedValue([
@@ -156,6 +160,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-10-01T00:00:00.000Z',
         verificadaEn: '2026-10-16T00:00:00.000Z',
         vigente: true,
+        audios: null,
+        subtitulos: null,
       },
       {
         tituloId: 42,
@@ -167,6 +173,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-09-01T00:00:00.000Z',
         verificadaEn: '2026-10-16T00:00:00.000Z',
         vigente: true,
+        audios: ['es'],
+        subtitulos: [],
       },
     ]);
 
@@ -190,6 +198,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-10-01T00:00:00.000Z',
         verificadaEn: AHORA.toISOString(),
         vigente: true,
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
       {
         tituloId: 42,
@@ -201,6 +211,8 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: AHORA.toISOString(),
         verificadaEn: AHORA.toISOString(),
         vigente: true,
+        audios: [],
+        subtitulos: [],
       },
       {
         tituloId: 42,
@@ -212,14 +224,53 @@ describe('sincronizarDisponibilidad', () => {
         detectadaEn: '2026-09-01T00:00:00.000Z',
         verificadaEn: AHORA.toISOString(),
         vigente: false,
+        audios: ['es'],
+        subtitulos: [],
       },
+    ]);
+  });
+
+  it('une los idiomas de las opciones repetidas de una misma plataforma y tipo de oferta', async () => {
+    streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['es'],
+        subtitulos: ['en'],
+      },
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://www.netflix.com/title/1',
+        audios: ['en', 'es'],
+        subtitulos: [],
+      },
+    ]);
+
+    await sincronizarDisponibilidad({ ahora: AHORA });
+
+    expect(disponibilidadRepository.guardarOfertas).toHaveBeenCalledWith([
+      expect.objectContaining({ plataformaId: 10, audios: ['es', 'en'], subtitulos: ['en'] }),
     ]);
   });
 
   it('guarda la oferta sin deep link si el enlace no es de la plataforma o no es https', async () => {
     streamingAvailabilityIntegration.obtenerOfertas.mockResolvedValue([
-      { service: { id: 'netflix' }, type: 'subscription', link: 'https://otro-sitio.com/1' },
-      { service: { id: 'disney' }, type: 'subscription', link: 'http://www.disneyplus.com/1' },
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: 'https://otro-sitio.com/1',
+        audios: [],
+        subtitulos: [],
+      },
+      {
+        servicio: 'disney',
+        tipoOferta: 'suscripcion',
+        deepLink: 'http://www.disneyplus.com/1',
+        audios: [],
+        subtitulos: [],
+      },
     ]);
 
     await sincronizarDisponibilidad({ ahora: AHORA });

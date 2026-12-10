@@ -64,12 +64,16 @@ const TITULO_GUARDADO = { id: 10, tmdbId: 1, tipo: 'pelicula', nombre: 'Dune' };
 function guardados(...filas) {
   tituloRepository.obtenerPorTmdbIdYTipo.mockResolvedValue(TITULO_GUARDADO);
   disponibilidadRepository.listarPorTituloYRegion.mockResolvedValue(
-    filas.map(([plataformaId, deepLink, verificadaEn = new Date()]) => ({
-      plataformaId,
-      tipoOferta: 'suscripcion',
-      deepLink,
-      verificadaEn,
-    })),
+    filas.map(
+      ([plataformaId, deepLink, verificadaEn = new Date(), audios = null, subtitulos = null]) => ({
+        plataformaId,
+        tipoOferta: 'suscripcion',
+        deepLink,
+        verificadaEn,
+        audios,
+        subtitulos,
+      }),
+    ),
   );
 }
 
@@ -116,8 +120,8 @@ describe('agregarDeepLinks', () => {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: ENLACE_NETFLIX,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español'],
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
       {
         servicio: 'prime',
@@ -137,8 +141,8 @@ describe('agregarDeepLinks', () => {
           {
             ...NETFLIX,
             deepLink: ENLACE_NETFLIX,
-            audios: ['Español', 'Inglés'],
-            subtitulos: ['Español'],
+            audios: ['es', 'en'],
+            subtitulos: ['es'],
           },
           { ...PRIME, deepLink: ENLACE_PRIME, audios: [], subtitulos: [] },
         ],
@@ -146,7 +150,16 @@ describe('agregarDeepLinks', () => {
     ]);
   });
 
-  it('guarda los deep links consultados en disponibilidad', async () => {
+  it('guarda los deep links y los idiomas consultados en disponibilidad', async () => {
+    streamingAvailabilityIntegration.obtenerDeepLinks.mockResolvedValue([
+      {
+        servicio: 'netflix',
+        tipoOferta: 'suscripcion',
+        deepLink: ENLACE_NETFLIX,
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
+      },
+    ]);
     const parametros = consulta();
 
     await agregarDeepLinks(parametros);
@@ -162,8 +175,10 @@ describe('agregarDeepLinks', () => {
         tipoOferta: 'suscripcion',
         deepLink: ENLACE_NETFLIX,
         fuenteId: 2,
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       }),
-      expect.objectContaining({ plataformaId: 2, deepLink: ENLACE_PRIME }),
+      expect.objectContaining({ plataformaId: 2, deepLink: null, audios: [], subtitulos: [] }),
     ]);
   });
 
@@ -266,15 +281,15 @@ describe('agregarDeepLinks', () => {
     expect(streamingAvailabilityIntegration.obtenerDeepLinks).not.toHaveBeenCalled();
   });
 
-  it('vuelve a consultar con el tope de idiomas cuando hay deep links guardados pero faltan los idiomas en memoria', async () => {
-    guardados([1, ENLACE_NETFLIX], [2, null]);
+  it('vuelve a consultar con el tope de idiomas cuando hay deep links guardados pero faltan los idiomas', async () => {
+    guardados([1, ENLACE_NETFLIX], [2, null, new Date(), [], []]);
     streamingAvailabilityIntegration.obtenerDeepLinks.mockResolvedValue([
       {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: ENLACE_NETFLIX,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español'],
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       },
     ]);
 
@@ -290,8 +305,8 @@ describe('agregarDeepLinks', () => {
       expect.objectContaining({
         nombre: 'Netflix',
         deepLink: ENLACE_NETFLIX,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español'],
+        audios: ['es', 'en'],
+        subtitulos: ['es'],
       }),
       expect.objectContaining({
         nombre: 'Amazon Prime Video',
@@ -337,51 +352,37 @@ describe('agregarDeepLinks', () => {
     });
   });
 
-  it('usa los deep links guardados y los idiomas en memoria sin consultar Streaming Availability cuando vence la caché corta', async () => {
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date('2026-10-20T06:00:00.000Z'));
-      const parametros = consulta();
-      streamingAvailabilityIntegration.obtenerDeepLinks.mockResolvedValue([
-        {
-          servicio: 'netflix',
-          tipoOferta: 'suscripcion',
-          deepLink: ENLACE_NETFLIX,
-          audios: ['Español'],
-          subtitulos: ['Inglés'],
-        },
-      ]);
+  it('usa los deep links y los idiomas guardados sin reservar cupo ni consultar Streaming Availability', async () => {
+    guardados([1, ENLACE_NETFLIX, new Date(), ['es'], ['en']], [2, null, new Date(), [], []]);
 
-      await agregarDeepLinks(parametros);
-      expect(streamingAvailabilityIntegration.obtenerDeepLinks).toHaveBeenCalledTimes(1);
+    const resultado = await agregarDeepLinks(consulta());
 
-      guardados([1, ENLACE_NETFLIX], [2, null]);
-      vi.advanceTimersByTime(STREAMING_AVAILABILITY_CONFIG.CACHE_TTL_MS + 1);
-      streamingAvailabilityIntegration.obtenerDeepLinks.mockClear();
-      disponibilidadRepository.guardarDeepLinks.mockClear();
+    expect(disponibilidadRepository.listarPorTituloYRegion).toHaveBeenCalledWith(10, 'AR');
+    expect(sincronizacionRepository.reservarConsultaDisponibilidad).not.toHaveBeenCalled();
+    expect(streamingAvailabilityIntegration.obtenerDeepLinks).not.toHaveBeenCalled();
+    expect(disponibilidadRepository.guardarDeepLinks).not.toHaveBeenCalled();
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({
+        nombre: 'Netflix',
+        deepLink: ENLACE_NETFLIX,
+        audios: ['es'],
+        subtitulos: ['en'],
+      }),
+      expect.objectContaining({
+        nombre: 'Amazon Prime Video',
+        deepLink: null,
+        audios: [],
+        subtitulos: [],
+      }),
+    ]);
+  });
 
-      const resultado = await agregarDeepLinks(parametros);
+  it('vuelve a consultar si los idiomas guardados están vencidos', async () => {
+    guardados([1, ENLACE_NETFLIX, new Date(0), ['es'], ['en']], [2, null, new Date(), [], []]);
 
-      expect(disponibilidadRepository.listarPorTituloYRegion).toHaveBeenCalledWith(10, 'AR');
-      expect(streamingAvailabilityIntegration.obtenerDeepLinks).not.toHaveBeenCalled();
-      expect(disponibilidadRepository.guardarDeepLinks).not.toHaveBeenCalled();
-      expect(resultado[0].plataformas).toEqual([
-        expect.objectContaining({
-          nombre: 'Netflix',
-          deepLink: ENLACE_NETFLIX,
-          audios: ['Español'],
-          subtitulos: ['Inglés'],
-        }),
-        expect.objectContaining({
-          nombre: 'Amazon Prime Video',
-          deepLink: null,
-          audios: [],
-          subtitulos: [],
-        }),
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
+    await agregarDeepLinks(consulta());
+
+    expect(streamingAvailabilityIntegration.obtenerDeepLinks).toHaveBeenCalledTimes(1);
   });
 
   it('descarta un deep link guardado que no es http(s) o no es del dominio de la plataforma', async () => {
@@ -422,22 +423,22 @@ describe('agregarDeepLinks', () => {
         servicio: 'netflix',
         tipoOferta: 'alquiler',
         deepLink: enlaceAlquiler,
-        audios: ['Francés'],
-        subtitulos: ['Francés'],
+        audios: ['fr'],
+        subtitulos: ['fr'],
       },
       {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: ENLACE_NETFLIX,
-        audios: ['Español'],
-        subtitulos: ['Español'],
+        audios: ['es'],
+        subtitulos: ['es'],
       },
       {
         servicio: 'netflix',
         tipoOferta: 'suscripcion',
         deepLink: ENLACE_NETFLIX,
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Inglés'],
+        audios: ['es', 'en'],
+        subtitulos: ['en'],
       },
       { servicio: 'prime', tipoOferta: 'alquiler', deepLink: ENLACE_PRIME },
     ]);
@@ -451,8 +452,8 @@ describe('agregarDeepLinks', () => {
     expect(resultado[0].plataformas).toEqual([
       expect.objectContaining({
         nombre: 'Netflix',
-        audios: ['Español', 'Inglés'],
-        subtitulos: ['Español', 'Inglés'],
+        audios: ['es', 'en'],
+        subtitulos: ['es', 'en'],
       }),
       expect.objectContaining({
         nombre: 'Amazon Prime Video',
@@ -560,6 +561,44 @@ describe('agregarDeepLinksGuardados', () => {
       'Netflix:suscripcion': ENLACE_NETFLIX,
       'Amazon Prime Video:suscripcion': ENLACE_PRIME,
     });
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Netflix', audios: null, subtitulos: null }),
+      expect.objectContaining({ nombre: 'Amazon Prime Video', audios: null, subtitulos: null }),
+    ]);
+  });
+
+  it('devuelve los idiomas guardados cuando están todas las plataformas con idiomas', async () => {
+    guardados(
+      [1, ENLACE_NETFLIX, new Date(), ['es'], ['en']],
+      [2, ENLACE_PRIME, new Date(), [], []],
+    );
+
+    const resultado = await agregarDeepLinksGuardados(consulta());
+
+    expectSinConsultarProveedor();
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Netflix', audios: ['es'], subtitulos: ['en'] }),
+      expect.objectContaining({ nombre: 'Amazon Prime Video', audios: [], subtitulos: [] }),
+    ]);
+  });
+
+  it('devuelve idiomas vacíos sin leer la base si ninguna plataforma tiene deep links', async () => {
+    const resultado = await agregarDeepLinksGuardados(
+      consulta([{ tipoOferta: 'suscripcion', plataformas: [SIN_SERVICIO] }]),
+    );
+
+    expectSinConsultarProveedor();
+    expect(disponibilidadRepository.listarPorTituloYRegion).not.toHaveBeenCalled();
+    expect(resultado[0].plataformas).toEqual([
+      expect.objectContaining({ nombre: 'Plataforma local', audios: [], subtitulos: [] }),
+    ]);
+  });
+
+  it('devuelve los idiomas en null si falta el guardado de alguna plataforma', async () => {
+    guardados([1, ENLACE_NETFLIX, new Date(), ['es'], ['en']]);
+
+    const resultado = await agregarDeepLinksGuardados(consulta());
+
     expect(resultado[0].plataformas).toEqual([
       expect.objectContaining({ nombre: 'Netflix', audios: null, subtitulos: null }),
       expect.objectContaining({ nombre: 'Amazon Prime Video', audios: null, subtitulos: null }),

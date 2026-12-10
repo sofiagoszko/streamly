@@ -160,7 +160,14 @@ export const NOMBRES_REGION = Object.freeze(
 
 export const MAX_REGIONES_COMPARACION = 5;
 
-export const TMDB_LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w92';
+export const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
+
+export const TMDB_LOGO_BASE_URL = `${TMDB_IMAGE_BASE_URL}/w92`;
+
+export const CANTIDAD_POSTERS_DESTACADOS = 24;
+
+// Código de idioma ISO 639, igual que el CHECK de disponibilidad.audios y disponibilidad.subtitulos
+export const CODIGO_IDIOMA_PATTERN = /^[a-z]{2,3}$/;
 
 export const APP_NAME = 'Streamly';
 

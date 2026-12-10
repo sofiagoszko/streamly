@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { signInSchema } from '@buscador/shared/schemas';
 import { useSession } from '../../contexts/session/SessionContext.js';
 import { useZodForm } from '../../hooks/useZodForm.js';
+import { APP_NAME } from '../../config/app.config.js';
+import { ArrowLink } from '../../components/ui/ArrowLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
 import { PasswordField } from '../../components/ui/PasswordField.jsx';
-import { PageHeader } from '../../components/ui/PageHeader.jsx';
-import { AuthLayout } from './AuthLayout.jsx';
-import { MensajeAside } from './MensajeAside.jsx';
 import { FormError } from '../../components/ui/FormError.jsx';
-import { LINK_CLASS_NAME } from '../../components/ui/focusRing.js';
 import { RUTAS } from '../../app/rutas.js';
+import { TarjetaAuth } from './TarjetaAuth.jsx';
 
 /** E4HU2: inicio de sesión con mail y contraseña. */
 export function PaginaInicioSesion() {
@@ -40,20 +39,19 @@ export function PaginaInicioSesion() {
   }
 
   return (
-    <AuthLayout
-      aside={
-        <MensajeAside
-          titulo="Una búsqueda. Todas tus plataformas."
-          texto="Iniciá sesión para filtrar por tus plataformas propias, guardar tu watchlist y recibir avisos de disponibilidad."
-        />
+    <TarjetaAuth
+      titulo="Iniciar sesión"
+      descripcion="Accedé a tu cuenta para seguir donde dejaste."
+      pie={
+        <>
+          <span>
+            ¿Primera vez en <span className="uppercase">{APP_NAME}</span>?
+          </span>
+          <ArrowLink to={RUTAS.REGISTRO}>Crear cuenta</ArrowLink>
+        </>
       }
     >
-      <PageHeader
-        titulo="Iniciar sesión"
-        descripcion="Accedé a tu cuenta para seguir donde dejaste."
-      />
-
-      <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <TextField
           label="Mail"
           type="email"
@@ -62,18 +60,15 @@ export function PaginaInicioSesion() {
           placeholder="vos@mail.com"
           {...field('email')}
         />
-        <div className="space-y-2">
+        <div className="space-y-3">
           <PasswordField
             label="Contraseña"
             autoComplete="current-password"
             {...field('password')}
           />
-          <Link
-            to={RUTAS.RECUPERAR_PASSWORD}
-            className={`${LINK_CLASS_NAME} inline-block rounded-sm text-sm hover:underline`}
-          >
-            ¿Olvidaste tu contraseña?
-          </Link>
+          <div className="flex justify-end">
+            <ArrowLink to={RUTAS.RECUPERAR_PASSWORD}>¿Olvidaste tu contraseña?</ArrowLink>
+          </div>
         </div>
 
         <FormError>{formError}</FormError>
@@ -82,13 +77,6 @@ export function PaginaInicioSesion() {
           Ingresar
         </Button>
       </form>
-
-      <p className="mt-8 text-center text-muted">
-        ¿No tenés cuenta?{' '}
-        <Link to={RUTAS.REGISTRO} className={`${LINK_CLASS_NAME} rounded-sm hover:underline`}>
-          Registrate
-        </Link>
-      </p>
-    </AuthLayout>
+    </TarjetaAuth>
   );
 }
