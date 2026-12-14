@@ -24,10 +24,13 @@ la tarjeta lleva a la home de la plataforma.
 Cuando un título de la watchlist pasa de no estar disponible a estar disponible en la región
 del usuario, la sincronización deja un aviso pendiente por plataforma. El job
 `sendNotifications` corre cada hora (en el minuto 30, con la misma condición de
-`NODE_CRON_RUN`) y manda un mail por usuario y título con todas las plataformas nuevas. Usa
-`RESEND_API_KEY` y `RESEND_FROM`. Si un envío falla se reintenta en las ejecuciones siguientes,
-hasta 3 veces; si Resend responde que se llegó al límite de envíos, los mails que faltan quedan
-para la próxima hora. Para ejecutarlo manualmente: `npm run job -w apps/api -- sendNotifications`.
+`NODE_CRON_RUN`) y manda un mail por usuario y título con todas las plataformas nuevas. Sale por
+SMTP con la misma cuenta que los mails de la cuenta (`SMTP_*` y `MAIL_FROM`). Si un envío falla
+se reintenta en las ejecuciones siguientes, hasta 3 veces. Cada ejecución manda como mucho
+`MAX_ENVIOS_POR_EJECUCION` mails (`config/notificaciones.config.js`), para no agotar el cupo
+diario de Gmail que también usan los mails de la cuenta; si se llega a ese tope o Gmail avisa que
+se llegó al límite de envíos, los mails que faltan quedan para la próxima hora. Para ejecutarlo
+manualmente: `npm run job -w apps/api -- sendNotifications`.
 
 ## Despliegue en Vercel
 
@@ -46,8 +49,8 @@ En Vercel no corre `node-cron`. Los jobs los ejecuta el workflow `.github/workfl
 también se puede lanzar a mano desde la pestaña Actions. Corre solo si la variable del repo
 `JOBS_HABILITADOS` es `true`, y toma las claves de los secrets `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `TMDB_API_KEY`,
-`STREAMING_AVAILABILITY_API_KEY` y `RESEND_API_KEY`, y de las variables `FRONTEND_URL`,
-`RESEND_FROM` y `DEFAULT_REGION`.
+`STREAMING_AVAILABILITY_API_KEY`, `SMTP_USER` y `SMTP_PASSWORD`, y de las variables
+`FRONTEND_URL`, `MAIL_FROM`, `DEFAULT_REGION` y, si no se usa Gmail, `SMTP_HOST` y `SMTP_PORT`.
 
 El cupo diario de MDBList, los cachés y el límite de solicitudes por IP viven en la memoria de
 cada instancia de la función, así que se reinician cuando Vercel la recicla.

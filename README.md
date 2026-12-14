@@ -77,8 +77,7 @@ Copiar `apps/api/.env.example` como `apps/api/.env` y completar las claves de Su
 | -------------------------------- | ----------------------------------------------------------------------------------- |
 | `STREAMING_AVAILABILITY_API_KEY` | Deep links de la ficha y sincronización diaria de disponibilidad                    |
 | `MDBLIST_API_KEY`                | Puntuaciones de IMDb y Rotten Tomatoes en el detalle                                |
-| `RESEND_API_KEY`, `RESEND_FROM`  | Mails de avisos de la watchlist                                                     |
-| `SMTP_*`, `MAIL_FROM`            | Mails de la cuenta (recuperar la contraseña y cambiar el mail)                      |
+| `SMTP_*`, `MAIL_FROM`            | Mails de la cuenta y avisos de la watchlist                                         |
 | `TRUST_PROXY`                    | Proxies de confianza, para detectar bien la región (ver [API](#búsqueda-y-títulos)) |
 
 Los jobs programados (`syncAvailability` y `sendNotifications`) corren solo con `NODE_CRON_RUN=true`, en una sola instancia del despliegue; por defecto quedan desactivados. En local se ejecutan a mano con `npm run job -w apps/api -- <nombre>`. El detalle está en [apps/api/README.md](apps/api/README.md).

@@ -14,7 +14,7 @@ Buscador de películas y series que muestra en qué plataformas de streaming est
 - `packages/shared`: esquemas Zod y constantes usados por front y back.
 - Datos: **un único proyecto de Supabase** (Postgres + Auth), accedido solo desde el backend con `@supabase/supabase-js`.
 - Tests: Vitest en ambos lados; supertest para endpoints.
-- Mails: Resend. Los mails de la cuenta (recuperar contraseña, cambiar mail) salen por SMTP con nodemailer (Gmail en desarrollo).
+- Mails: SMTP con nodemailer (Gmail). Por ahí salen los mails de la cuenta y los avisos de disponibilidad.
 
 ## Comandos
 
@@ -56,7 +56,7 @@ apps/api/src/
   controllers/     <entidad>.controller.js: HTTP ↔ service
   routes/          <entidad>.routes.js + index.js
   middlewares/     <nombre>.middleware.js: validate, requireSession, detectRegion, errorHandler
-  integrations/    <servicio>.integration.js: tmdb, streamingAvailability, mdblist, geoip, resend, smtp
+  integrations/    <servicio>.integration.js: tmdb, streamingAvailability, mdblist, geoip, smtp
   emails/          plantillas de mail: layout.email.js (logo y nombre de la app) y <nombre>.email.js
   jobs/            <nombre>.job.js: syncAvailability, sendNotifications
   utils/           helpers técnicos genéricos, sin lógica de negocio: ttlCache, concurrencyLimiter
