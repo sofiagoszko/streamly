@@ -11,6 +11,7 @@ import {
 import {
   ConflictError,
   InvalidLinkError,
+  PasswordRejectedError,
   RateLimitError,
   UnauthenticatedError,
 } from '../errors/index.js';
@@ -55,11 +56,43 @@ async function enviarRecuperacion(email) {
 export async function restablecerPassword({ token, password }) {
   const { user, sesion } = await verificarEnlace(TIPO_ENLACE.RECUPERACION, token);
 
-  await authRepository.actualizarUsuario(user.id, { password });
-  if (sesion) {
-    await authService.cerrarTodasLasSesiones(sesion);
+  try {
+    await authRepository.actualizarUsuario(user.id, { password });
+  } catch (error) {
+    if (error instanceof PasswordRejectedError) {
+      throw await conEnlaceParaReintentar(error, user, sesion);
+    }
+    throw error;
   }
-  await intentoLoginRepository.limpiar(user.email);
+
+  if (sesion) {
+    await intentar('No se pudieron cerrar las sesiones tras restablecer', () =>
+      authService.cerrarTodasLasSesiones(sesion),
+    );
+  }
+  await intentar('No se pudieron limpiar los intentos de ingreso', () =>
+    intentoLoginRepository.limpiar(user.email),
+  );
+}
+
+async function intentar(contexto, accion) {
+  try {
+    await accion();
+  } catch (error) {
+    logError(contexto, error);
+  }
+}
+
+async function conEnlaceParaReintentar(error, user, sesion) {
+  if (sesion) {
+    await intentar('No se pudo revocar la sesión del enlace', () =>
+      authService.cerrarSesion(sesion),
+    );
+  }
+  const token = await authRepository.generarEnlace(TIPO_ENLACE.RECUPERACION, {
+    email: user.email,
+  });
+  return token ? new PasswordRejectedError(error.message, { token }) : new InvalidLinkError();
 }
 
 export async function cambiarPassword(usuario, { currentPassword, newPassword }, tokens) {

@@ -16,7 +16,9 @@ import { TarjetaAuth } from './TarjetaAuth.jsx';
 import { restablecerPassword } from './auth.api.js';
 
 export function PaginaRestablecerPassword() {
-  const token = useLinkToken();
+  const tokenEnlace = useLinkToken();
+  const [tokenReintento, setTokenReintento] = useState(null);
+  const token = tokenReintento ?? tokenEnlace;
   const { reloadSession } = useSession();
   const { values, field, validate } = useZodForm(passwordResetFormSchema, {
     password: '',
@@ -31,10 +33,12 @@ export function PaginaRestablecerPassword() {
     if (!datos) {
       return;
     }
-    const { ok } = await submit(() => restablecerPassword({ token, password: datos.password }));
-    if (ok) {
+    const resultado = await submit(() => restablecerPassword({ token, password: datos.password }));
+    if (resultado.ok) {
       setActualizada(true);
       reloadSession();
+    } else if (resultado.error.details?.token) {
+      setTokenReintento(resultado.error.details.token);
     }
   }
 

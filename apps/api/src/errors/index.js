@@ -60,6 +60,12 @@ export class InvalidLinkError extends AppError {
   }
 }
 
+export class PasswordRejectedError extends AppError {
+  constructor(message, details) {
+    super(message, { status: 400, code: 'PASSWORD_REJECTED', details });
+  }
+}
+
 export class TooManyAttemptsError extends AppError {
   /** @param {Date} retryAt Desde cuándo se puede volver a intentar */
   constructor(retryAt) {
@@ -71,7 +77,6 @@ export class TooManyAttemptsError extends AppError {
   }
 }
 
-/** Un servicio externo (por ejemplo Supabase Auth) limitó las solicitudes. */
 export class RateLimitError extends AppError {
   constructor(cause) {
     super('Hay demasiadas solicitudes en este momento. Probá de nuevo en unos minutos.', {

@@ -2,7 +2,12 @@ import { jwtVerify } from 'jose';
 import { isAuthSessionMissingError } from '@supabase/supabase-js';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
 import { JWT_CONFIG, supabaseJwks } from '../config/jwt.config.js';
-import { ConflictError, ExternalServiceError, RateLimitError } from '../errors/index.js';
+import {
+  ConflictError,
+  ExternalServiceError,
+  PasswordRejectedError,
+  RateLimitError,
+} from '../errors/index.js';
 
 /**
  * @typedef {object} UsuarioSesion
@@ -107,9 +112,6 @@ export async function iniciarSesionConPassword(email, password) {
   return toSesion(data.session);
 }
 
-// Errores de jose que significan que el token no sirve (vencido, mal formado, firmado con
-// otra clave o emitido para otro proyecto). Cualquier otro (no se pudieron descargar las
-// claves públicas) es una falla del servicio: no debe borrar las cookies.
 const CODIGOS_TOKEN_INVALIDO = new Set([
   'ERR_JWT_EXPIRED',
   'ERR_JWT_INVALID',
@@ -225,6 +227,11 @@ export async function obtenerEmail(id) {
   return data.user.email ?? null;
 }
 
+const MENSAJES_PASSWORD_RECHAZADA = Object.freeze({
+  same_password: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
+  weak_password: 'Esa contraseña no es segura. Probá con otra.',
+});
+
 export async function actualizarUsuario(id, { password, appMetadata }) {
   const { error } = await supabaseAdmin.auth.admin.updateUserById(id, {
     password,
@@ -232,6 +239,10 @@ export async function actualizarUsuario(id, { password, appMetadata }) {
   });
 
   if (error) {
+    const mensajePasswordRechazada = MENSAJES_PASSWORD_RECHAZADA[error.code];
+    if (mensajePasswordRechazada) {
+      throw new PasswordRejectedError(mensajePasswordRechazada);
+    }
     throw errorDelServicio(error);
   }
 }

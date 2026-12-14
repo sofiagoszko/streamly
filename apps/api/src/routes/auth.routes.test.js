@@ -10,6 +10,7 @@ import {
   ConflictError,
   DatabaseError,
   ExternalServiceError,
+  PasswordRejectedError,
   RateLimitError,
 } from '../errors/index.js';
 import {
@@ -467,6 +468,57 @@ describe('POST /api/auth/password-reset', () => {
     expect(res.body.error.code).toBe('INVALID_LINK');
     expect(authRepository.actualizarUsuario).not.toHaveBeenCalled();
     expect(cookiesDe(res)).toBe('');
+  });
+
+  it('si Supabase rechaza la contraseña devuelve un enlace nuevo para reintentar', async () => {
+    authRepository.verificarEnlace.mockResolvedValue({
+      user: USUARIO,
+      appMetadata: {},
+      sesion: SESION,
+    });
+    authRepository.actualizarUsuario.mockRejectedValue(
+      new PasswordRejectedError('Tu contraseña nueva tiene que ser distinta de la anterior.'),
+    );
+    authRepository.cerrarSesion.mockResolvedValue(true);
+    authRepository.generarEnlace.mockResolvedValue('token-nuevo');
+
+    const res = await request(createApp())
+      .post('/api/auth/password-reset')
+      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual({
+      code: 'PASSWORD_REJECTED',
+      message: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
+      details: { token: 'token-nuevo' },
+    });
+    expect(authRepository.generarEnlace).toHaveBeenCalledWith(expect.anything(), {
+      email: USUARIO.email,
+    });
+    expect(authRepository.cerrarSesion).toHaveBeenCalledWith(SESION.accessToken);
+    expect(cookiesDe(res)).toBe('');
+  });
+
+  it('responde 204 aunque no se puedan cerrar las otras sesiones', async () => {
+    authRepository.verificarEnlace.mockResolvedValue({
+      user: USUARIO,
+      appMetadata: {},
+      sesion: SESION,
+    });
+    authRepository.cerrarSesion.mockRejectedValue(
+      new ExternalServiceError('el servicio de autenticación', new Error('caído')),
+    );
+    intentoLoginRepository.limpiar.mockRejectedValue(new DatabaseError(new Error('caída')));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await request(createApp())
+      .post('/api/auth/password-reset')
+      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(204);
+    expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
+      password: PASSWORD_VALIDA,
+    });
   });
 
   it('rechaza una contraseña que no cumple los requisitos', async () => {

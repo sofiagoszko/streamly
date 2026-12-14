@@ -155,6 +155,41 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     );
   });
 
+  it('si la contraseña es rechazada permite reintentar con el enlace nuevo', async () => {
+    const restablecer = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 400,
+          code: 'PASSWORD_REJECTED',
+          message: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
+          details: { token: 'token-nuevo' },
+        }),
+      )
+      .mockResolvedValueOnce(undefined);
+    mockApi({ restablecer });
+    const user = userEvent.setup();
+    renderRoute(`/restablecer-contrasena#token=${TOKEN}`);
+
+    await guardarPassword(user, 'Anterior#2026');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu contraseña nueva tiene que ser distinta de la anterior.',
+    );
+
+    await user.clear(screen.getByLabelText('Contraseña nueva'));
+    await user.clear(screen.getByLabelText('Repetí la contraseña'));
+    await guardarPassword(user);
+
+    expect(restablecer).toHaveBeenLastCalledWith({
+      method: 'POST',
+      body: { token: 'token-nuevo', password: 'Nueva#2026' },
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Tu contraseña se actualizó' }),
+    ).toBeInTheDocument();
+  });
+
   it('sin token muestra que el enlace no sirve', async () => {
     renderRoute('/restablecer-contrasena');
 

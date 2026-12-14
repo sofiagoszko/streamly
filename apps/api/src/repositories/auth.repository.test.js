@@ -3,7 +3,12 @@ import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js';
 import { base64url as codificar, errors } from 'jose';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
 import { supabaseJwks } from '../config/jwt.config.js';
-import { ConflictError, ExternalServiceError, RateLimitError } from '../errors/index.js';
+import {
+  ConflictError,
+  ExternalServiceError,
+  PasswordRejectedError,
+  RateLimitError,
+} from '../errors/index.js';
 import * as authRepository from './auth.repository.js';
 
 vi.mock('../config/supabase.config.js', () => {
@@ -14,7 +19,12 @@ vi.mock('../config/supabase.config.js', () => {
     supabaseAdmin: {
       auth: {
         getUser: vi.fn(),
-        admin: { signOut: vi.fn(), generateLink: vi.fn(), getUserById: vi.fn() },
+        admin: {
+          signOut: vi.fn(),
+          generateLink: vi.fn(),
+          getUserById: vi.fn(),
+          updateUserById: vi.fn(),
+        },
       },
     },
     createAuthClient: () => authClient,
@@ -230,6 +240,32 @@ describe('verificarEnlace', () => {
 
     await expect(
       authRepository.verificarEnlace(authRepository.TIPO_ENLACE.CAMBIO_MAIL, 'hash'),
+    ).rejects.toBeInstanceOf(ExternalServiceError);
+  });
+});
+
+describe('actualizarUsuario', () => {
+  it.each([
+    ['same_password', 'Tu contraseña nueva tiene que ser distinta de la anterior.'],
+    ['weak_password', 'Esa contraseña no es segura. Probá con otra.'],
+  ])('lanza PasswordRejectedError si Supabase responde %s', async (codigo, mensaje) => {
+    supabaseAdmin.auth.admin.updateUserById.mockResolvedValue(
+      fallo(new AuthApiError('Rechazada', 422, codigo)),
+    );
+
+    const error = await authRepository
+      .actualizarUsuario('u1', { password: 'Nueva#2026' })
+      .catch((e) => e);
+
+    expect(error).toBeInstanceOf(PasswordRejectedError);
+    expect(error.message).toBe(mensaje);
+  });
+
+  it('lanza ExternalServiceError si Supabase Auth falla', async () => {
+    supabaseAdmin.auth.admin.updateUserById.mockResolvedValue(fallo(CAIDO));
+
+    await expect(
+      authRepository.actualizarUsuario('u1', { password: 'Nueva#2026' }),
     ).rejects.toBeInstanceOf(ExternalServiceError);
   });
 });
