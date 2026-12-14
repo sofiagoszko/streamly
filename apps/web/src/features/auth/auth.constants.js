@@ -1,10 +1,12 @@
 export const RUTAS_API_AUTH = Object.freeze({
   SESION: '/auth/session',
   REGISTRO: '/auth/sign-up',
+  ABRIR_ENLACE_ACTIVACION: '/auth/account-activation/verify',
   ACTIVAR_CUENTA: '/auth/account-activation',
   INICIO_SESION: '/auth/sign-in',
   CIERRE_SESION: '/auth/sign-out',
   RECUPERAR_PASSWORD: '/auth/password-recovery',
+  ABRIR_ENLACE_RECUPERACION: '/auth/password-reset/verify',
   RESTABLECER_PASSWORD: '/auth/password-reset',
   CAMBIAR_PASSWORD: '/auth/password-change',
   CAMBIAR_MAIL: '/auth/email-change',

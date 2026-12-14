@@ -2,6 +2,7 @@ import { jwtVerify } from 'jose';
 import { isAuthSessionMissingError } from '@supabase/supabase-js';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
 import { JWT_CONFIG, supabaseJwks } from '../config/jwt.config.js';
+import { TAMANO_PAGINA_USUARIOS } from '../config/cuenta.config.js';
 import {
   ConflictError,
   ExternalServiceError,
@@ -35,11 +36,7 @@ export const TIPO_ENLACE = Object.freeze({
     verificar: 'email_change',
     mensajeConflicto: 'No podés usar ese mail. Probá con otro.',
   }),
-  ACTIVACION: Object.freeze({
-    generar: 'signup',
-    verificar: 'email',
-    mensajeConflicto: 'Ese mail ya está registrado. Iniciá sesión o usá otro mail.',
-  }),
+  ACTIVACION: Object.freeze({ generar: 'invite', verificar: 'invite' }),
 });
 
 /** @returns {Sesion} */
@@ -170,12 +167,11 @@ export async function cerrarSesion(accessToken, alcance = ALCANCE_SESION.LOCAL) 
 
 const CODIGOS_MAIL_EN_USO = new Set(['email_exists', 'user_already_exists']);
 
-export async function generarEnlace(tipo, { email, nuevoEmail, password }) {
+export async function generarEnlace(tipo, { email, nuevoEmail }) {
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
     type: tipo.generar,
     email,
     ...(nuevoEmail && { newEmail: nuevoEmail }),
-    ...(password && { password }),
   });
 
   if (error) {
@@ -239,6 +235,29 @@ export async function actualizarUsuario(id, { password, appMetadata }) {
       throw new PasswordRejectedError(mensajePasswordRechazada);
     }
     throw errorDelServicio(error);
+  }
+}
+
+/** @returns {Promise<string[]>} ids de las cuentas sin activar creadas antes de `creadasAntesDe` */
+export async function listarUsuariosSinActivar(creadasAntesDe) {
+  const ids = [];
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+      page,
+      perPage: TAMANO_PAGINA_USUARIOS,
+    });
+    if (error) {
+      throw errorDelServicio(error);
+    }
+
+    for (const user of data.users) {
+      if (!user.email_confirmed_at && new Date(user.created_at) < creadasAntesDe) {
+        ids.push(user.id);
+      }
+    }
+    if (data.users.length < TAMANO_PAGINA_USUARIOS) {
+      return ids;
+    }
   }
 }
 

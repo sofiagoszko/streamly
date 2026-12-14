@@ -3,4 +3,5 @@ export const SMTP_CONFIG = Object.freeze({
   PUERTO_SEGURO: 465,
   CODIGOS_LIMITE: Object.freeze([421, 454]),
   PATRON_CUOTA: /\b5\.4\.5\b/,
+  MENSAJE_SIN_CONFIGURAR: 'Falta configurar SMTP_HOST, SMTP_USER, SMTP_PASSWORD o MAIL_FROM',
 });

@@ -11,7 +11,11 @@ vi.mock('../../services/api.service.js', async (importOriginal) => ({
 
 const TOKEN = 'token-del-enlace';
 
-function mockApi({ recuperar = async () => undefined, restablecer = async () => undefined } = {}) {
+function mockApi({
+  recuperar = async () => undefined,
+  abrir = async () => undefined,
+  restablecer = async () => undefined,
+} = {}) {
   request.mockImplementation(async (path, options) => {
     if (path === '/auth/session') {
       return null;
@@ -24,6 +28,9 @@ function mockApi({ recuperar = async () => undefined, restablecer = async () => 
     }
     if (path === '/auth/password-recovery') {
       return recuperar(options);
+    }
+    if (path === '/auth/password-reset/verify') {
+      return abrir(options);
     }
     if (path === '/auth/password-reset') {
       return restablecer(options);
@@ -114,15 +121,19 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
   }
 
-  it('guarda la contraseña con el token del enlace', async () => {
+  it('abre el enlace al cargar y guarda la contraseña con la sesión que abrió', async () => {
     const user = userEvent.setup();
     renderRoute(`/restablecer-contrasena#token=${TOKEN}`);
 
     await guardarPassword(user);
 
+    expect(request).toHaveBeenCalledWith('/auth/password-reset/verify', {
+      method: 'POST',
+      body: { token: TOKEN },
+    });
     expect(request).toHaveBeenCalledWith('/auth/password-reset', {
       method: 'POST',
-      body: { token: TOKEN, password: 'Nueva#2026' },
+      body: { password: 'Nueva#2026' },
     });
     expect(
       await screen.findByRole('heading', { name: 'Tu contraseña se actualizó' }),
@@ -133,18 +144,16 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     );
   });
 
-  it('si el enlace venció ofrece pedir otro', async () => {
+  it('si el enlace ya se usó ofrece pedir otro sin mostrar el formulario', async () => {
     mockApi({
-      restablecer: async () => {
+      abrir: async () => {
         throw new ApiError({ status: 400, code: 'INVALID_LINK', message: 'El enlace venció' });
       },
     });
-    const user = userEvent.setup();
     renderRoute(`/restablecer-contrasena#token=${TOKEN}`);
 
-    await guardarPassword(user);
-
     expect(await screen.findByRole('heading', { name: 'Este enlace venció' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pedir un enlace nuevo' })).toHaveAttribute(
       'href',
       '/recuperar-contrasena',
@@ -155,7 +164,7 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     );
   });
 
-  it('si la contraseña es rechazada permite reintentar con el enlace nuevo', async () => {
+  it('si la contraseña es rechazada deja probar otra sin pedir un enlace nuevo', async () => {
     const restablecer = vi
       .fn()
       .mockRejectedValueOnce(
@@ -163,7 +172,6 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
           status: 400,
           code: 'PASSWORD_REJECTED',
           message: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
-          details: { token: 'token-nuevo' },
         }),
       )
       .mockResolvedValueOnce(undefined);
@@ -181,13 +189,16 @@ describe('Contraseña nueva', { timeout: 10_000 }, () => {
     await user.clear(screen.getByLabelText('Repetí la contraseña'));
     await guardarPassword(user);
 
-    expect(restablecer).toHaveBeenLastCalledWith({
-      method: 'POST',
-      body: { token: 'token-nuevo', password: 'Nueva#2026' },
-    });
     expect(
       await screen.findByRole('heading', { name: 'Tu contraseña se actualizó' }),
     ).toBeInTheDocument();
+    expect(restablecer).toHaveBeenLastCalledWith({
+      method: 'POST',
+      body: { password: 'Nueva#2026' },
+    });
+    expect(
+      request.mock.calls.filter(([path]) => path === '/auth/password-reset/verify'),
+    ).toHaveLength(1);
   });
 
   it('sin token muestra que el enlace no sirve', async () => {

@@ -44,9 +44,9 @@ export class ForbiddenError extends AppError {
 
 export class InactiveAccountError extends AppError {
   constructor(
-    message = 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail o registrate de nuevo para recibir otro.',
+    message = 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail o registrate de nuevo con el mismo mail para recibir otro.',
   ) {
-    super(message, { status: 403, code: 'ACCOUNT_NOT_ACTIVATED' });
+    super(message, { status: 401, code: 'ACCOUNT_NOT_ACTIVATED' });
   }
 }
 
@@ -69,8 +69,8 @@ export class InvalidLinkError extends AppError {
 }
 
 export class PasswordRejectedError extends AppError {
-  constructor(message, details) {
-    super(message, { status: 400, code: 'PASSWORD_REJECTED', details });
+  constructor(message) {
+    super(message, { status: 400, code: 'PASSWORD_REJECTED' });
   }
 }
 

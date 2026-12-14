@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import { ROL_USUARIO } from '@buscador/shared/constants';
 import { createApp } from '../app.js';
@@ -42,6 +42,20 @@ function cookiesDe(res) {
   return (res.headers['set-cookie'] ?? []).join(';');
 }
 
+// Los límites por IP, los cooldowns y el cupo diario viven en memoria del módulo: cada test
+// corre en un día distinto para no heredar lo que gastaron los anteriores
+const UN_DIA_MS = 24 * 60 * 60 * 1000;
+let diasTranscurridos = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.UTC(2030, 0, 1) + diasTranscurridos++ * 2 * UN_DIA_MS);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   vi.resetAllMocks();
   intentoLoginRepository.obtenerBloqueo.mockResolvedValue(null);
@@ -55,12 +69,11 @@ describe('POST /api/auth/sign-up', () => {
 
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: 'nueva@mail.com', password: PASSWORD_VALIDA });
+      .send({ email: 'nueva@mail.com' });
 
     expect(res.status).toBe(202);
     expect(authRepository.generarEnlace).toHaveBeenCalledWith(expect.anything(), {
       email: 'nueva@mail.com',
-      password: PASSWORD_VALIDA,
     });
     expect(emailService.enviarActivacionCuenta).toHaveBeenCalledWith(
       'nueva@mail.com',
@@ -69,33 +82,43 @@ describe('POST /api/auth/sign-up', () => {
     expect(cookiesDe(res)).toBe('');
   });
 
+  it('no deja elegir la contraseña al registrarse: la ignora aunque venga', async () => {
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+
+    const res = await request(createApp())
+      .post('/api/auth/sign-up')
+      .send({ email: 'con-password@mail.com', password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(202);
+    expect(authRepository.generarEnlace).toHaveBeenCalledWith(expect.anything(), {
+      email: 'con-password@mail.com',
+    });
+  });
+
   it('no vuelve a mandar el enlace si se registra el mismo mail dentro del cooldown', async () => {
     authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
     const app = createApp();
 
-    await request(app)
-      .post('/api/auth/sign-up')
-      .send({ email: 'repetida@mail.com', password: PASSWORD_VALIDA });
-    const res = await request(app)
-      .post('/api/auth/sign-up')
-      .send({ email: 'Repetida@mail.com', password: PASSWORD_VALIDA });
+    await request(app).post('/api/auth/sign-up').send({ email: 'repetida@mail.com' });
+    const res = await request(app).post('/api/auth/sign-up').send({ email: 'Repetida@mail.com' });
 
     expect(res.status).toBe(202);
     expect(emailService.enviarActivacionCuenta).toHaveBeenCalledTimes(1);
   });
 
-  it('responde 409 si el mail ya está registrado y activado', async () => {
-    authRepository.generarEnlace.mockRejectedValue(
-      new ConflictError('Ese mail ya está registrado. Iniciá sesión o usá otro mail.'),
-    );
+  it('responde 202 igual si el mail ya tiene una cuenta activa y le avisa por mail', async () => {
+    authRepository.generarEnlace.mockRejectedValue(new ConflictError());
 
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: 'activada@mail.com', password: PASSWORD_VALIDA });
+      .send({ email: 'activada@mail.com' });
 
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('CONFLICT');
+    expect(res.status).toBe(202);
     expect(emailService.enviarActivacionCuenta).not.toHaveBeenCalled();
+    expect(emailService.enviarAvisoCuentaExistente).toHaveBeenCalledWith(
+      'activada@mail.com',
+      expect.stringMatching(/\/iniciar-sesion$/),
+    );
     expect(cookiesDe(res)).toBe('');
   });
 
@@ -108,35 +131,20 @@ describe('POST /api/auth/sign-up', () => {
 
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: 'sin-mail@mail.com', password: PASSWORD_VALIDA });
+      .send({ email: 'sin-mail@mail.com' });
 
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe('EXTERNAL_SERVICE');
   });
 
-  it.each([
-    ['menos de 8 caracteres', 'Ab#1'],
-    ['sin mayúscula', 'segura#2026'],
-    ['sin número', 'Segura#abcd'],
-    ['sin carácter especial', 'Segura2026'],
-  ])('rechaza con 400 una contraseña %s', async (_caso, password) => {
-    const res = await request(createApp())
-      .post('/api/auth/sign-up')
-      .send({ email: USUARIO.email, password });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION');
-    expect(res.body.error.details[0].field).toBe('password');
-    expect(authRepository.generarEnlace).not.toHaveBeenCalled();
-  });
-
   it('rechaza con 400 un mail inválido', async () => {
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: 'no-es-un-mail', password: PASSWORD_VALIDA });
+      .send({ email: 'no-es-un-mail' });
 
     expect(res.status).toBe(400);
     expect(res.body.error.details[0].field).toBe('email');
+    expect(authRepository.generarEnlace).not.toHaveBeenCalled();
   });
 });
 
@@ -178,14 +186,14 @@ describe('POST /api/auth/sign-in', () => {
     expect(cookiesDe(res)).toBe('');
   });
 
-  it('responde 403 si la cuenta no está activada, sin contarlo como intento fallido', async () => {
+  it('responde 401 si la cuenta no está activada, sin contarlo como intento fallido', async () => {
     authRepository.iniciarSesionConPassword.mockRejectedValue(new InactiveAccountError());
 
     const res = await request(createApp())
       .post('/api/auth/sign-in')
       .send({ email: USUARIO.email, password: PASSWORD_VALIDA });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('ACCOUNT_NOT_ACTIVATED');
     expect(intentoLoginRepository.registrarFallido).not.toHaveBeenCalled();
     expect(cookiesDe(res)).toBe('');
@@ -414,42 +422,172 @@ function conSesion(usuario = USUARIO) {
   authRepository.obtenerUsuarioPorToken.mockResolvedValue(usuario);
 }
 
-describe('POST /api/auth/account-activation', () => {
-  it('activa la cuenta, revoca la sesión del enlace y no deja cookies', async () => {
-    authRepository.verificarEnlace.mockResolvedValue({
-      user: USUARIO,
-      appMetadata: {},
-      sesion: SESION,
+const SESION_ENLACE = {
+  ...SESION,
+  accessToken: 'access-del-enlace',
+  refreshToken: 'refresh-del-enlace',
+};
+const COOKIES_ENLACE = 'link_access_token=access-del-enlace; link_refresh_token=refresh-del-enlace';
+
+describe.each([
+  ['activación', '/api/auth/account-activation', 'ACTIVACION'],
+  ['recuperación', '/api/auth/password-reset', 'RECUPERACION'],
+])('enlace de %s', (_nombre, ruta, tipo) => {
+  describe(`POST ${ruta}/verify`, () => {
+    it('gasta el token al abrir el enlace y guarda su sesión en cookies propias, sin iniciar sesión', async () => {
+      authRepository.verificarEnlace.mockResolvedValue({
+        user: USUARIO,
+        appMetadata: {},
+        sesion: SESION_ENLACE,
+      });
+
+      const res = await request(createApp()).post(`${ruta}/verify`).send({ token: TOKEN_ENLACE });
+
+      expect(res.status).toBe(204);
+      expect(authRepository.verificarEnlace).toHaveBeenCalledWith(
+        authRepository.TIPO_ENLACE[tipo],
+        TOKEN_ENLACE,
+      );
+      expect(cookiesDe(res)).toMatch(/link_access_token=access-del-enlace;[^;]*Max-Age=1800/);
+      expect(cookiesDe(res)).toMatch(/Path=\/api\/auth/);
+      expect(cookiesDe(res)).toMatch(/HttpOnly/);
+      expect(cookiesDe(res)).toMatch(/SameSite=Strict/);
+      expect(cookiesDe(res)).not.toMatch(/(^|;\s*)access_token=/);
+      expect(authRepository.actualizarUsuario).not.toHaveBeenCalled();
     });
-    authRepository.cerrarSesion.mockResolvedValue(true);
 
-    const res = await request(createApp())
-      .post('/api/auth/account-activation')
-      .send({ token: TOKEN_ENLACE });
+    it('responde 400 INVALID_LINK si el enlace venció o ya se usó, sin dejar cookies', async () => {
+      authRepository.verificarEnlace.mockResolvedValue(null);
 
-    expect(res.status).toBe(204);
-    expect(authRepository.verificarEnlace).toHaveBeenCalledWith(expect.anything(), TOKEN_ENLACE);
-    expect(authRepository.cerrarSesion).toHaveBeenCalledWith(SESION.accessToken);
-    expect(cookiesDe(res)).toBe('');
+      const res = await request(createApp()).post(`${ruta}/verify`).send({ token: TOKEN_ENLACE });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_LINK');
+      expect(cookiesDe(res)).toBe('');
+    });
+
+    it('rechaza un pedido sin token', async () => {
+      const res = await request(createApp()).post(`${ruta}/verify`).send({});
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(authRepository.verificarEnlace).not.toHaveBeenCalled();
+    });
   });
 
-  it('responde 400 INVALID_LINK si el enlace venció o ya se usó', async () => {
-    authRepository.verificarEnlace.mockResolvedValue(null);
+  describe(`POST ${ruta}`, () => {
+    it('guarda la contraseña con la sesión del enlace, cierra todas las sesiones y borra sus cookies', async () => {
+      authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+      authRepository.cerrarSesion.mockResolvedValue(true);
 
-    const res = await request(createApp())
-      .post('/api/auth/account-activation')
-      .send({ token: TOKEN_ENLACE });
+      const res = await request(createApp())
+        .post(ruta)
+        .set('Cookie', COOKIES_ENLACE)
+        .send({ password: PASSWORD_VALIDA });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_LINK');
+      expect(res.status).toBe(204);
+      expect(authRepository.obtenerUsuarioPorToken).toHaveBeenCalledWith('access-del-enlace');
+      expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
+        password: PASSWORD_VALIDA,
+      });
+      expect(authRepository.cerrarSesion).toHaveBeenCalledWith('access-del-enlace', 'global');
+      expect(intentoLoginRepository.limpiar).toHaveBeenCalledWith(USUARIO.email);
+      expect(cookiesDe(res)).toMatch(/link_access_token=;/);
+      expect(cookiesDe(res)).toMatch(/link_refresh_token=;/);
+    });
+
+    it('responde 400 INVALID_LINK sin la sesión del enlace y no cambia nada', async () => {
+      const res = await request(createApp()).post(ruta).send({ password: PASSWORD_VALIDA });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_LINK');
+      expect(authRepository.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('si Supabase rechaza la contraseña deja reintentar con la misma sesión del enlace', async () => {
+      authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+      authRepository.actualizarUsuario.mockRejectedValue(
+        new PasswordRejectedError('Esa contraseña no es segura. Probá con otra.'),
+      );
+
+      const res = await request(createApp())
+        .post(ruta)
+        .set('Cookie', COOKIES_ENLACE)
+        .send({ password: PASSWORD_VALIDA });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toEqual({
+        code: 'PASSWORD_REJECTED',
+        message: 'Esa contraseña no es segura. Probá con otra.',
+      });
+      expect(authRepository.cerrarSesion).not.toHaveBeenCalled();
+      expect(cookiesDe(res)).toBe('');
+    });
+
+    it('responde 204 aunque no se puedan cerrar las sesiones ni limpiar los intentos', async () => {
+      authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+      authRepository.cerrarSesion.mockRejectedValue(
+        new ExternalServiceError('el servicio de autenticación', new Error('caído')),
+      );
+      intentoLoginRepository.limpiar.mockRejectedValue(new DatabaseError(new Error('caída')));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await request(createApp())
+        .post(ruta)
+        .set('Cookie', COOKIES_ENLACE)
+        .send({ password: PASSWORD_VALIDA });
+
+      expect(res.status).toBe(204);
+      expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
+        password: PASSWORD_VALIDA,
+      });
+    });
+
+    it('rechaza una contraseña que no cumple los requisitos', async () => {
+      const res = await request(createApp())
+        .post(ruta)
+        .set('Cookie', COOKIES_ENLACE)
+        .send({ password: 'debil' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(authRepository.actualizarUsuario).not.toHaveBeenCalled();
+    });
   });
+});
 
-  it('rechaza un pedido sin token', async () => {
-    const res = await request(createApp()).post('/api/auth/account-activation').send({});
+it('restablecer la contraseña también cierra la sesión de este navegador', async () => {
+  authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+  authRepository.cerrarSesion.mockResolvedValue(true);
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION');
-    expect(authRepository.verificarEnlace).not.toHaveBeenCalled();
+  const res = await request(createApp())
+    .post('/api/auth/password-reset')
+    .set('Cookie', COOKIES_ENLACE)
+    .send({ password: PASSWORD_VALIDA });
+
+  expect(res.status).toBe(204);
+  expect(cookiesDe(res)).toMatch(/(^|;\s*)access_token=;/);
+  expect(cookiesDe(res)).toMatch(/(^|;\s*)refresh_token=;/);
+});
+
+it('la contraseña de la cuenta es la elegida al activar aunque alguien se haya registrado antes con ese mail', async () => {
+  authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+  authRepository.obtenerUsuarioPorToken.mockResolvedValue(USUARIO);
+  const app = createApp();
+
+  await request(app)
+    .post('/api/auth/sign-up')
+    .send({ email: 'disputada@mail.com', password: 'Atacante#2026' });
+  const res = await request(app)
+    .post('/api/auth/account-activation')
+    .set('Cookie', COOKIES_ENLACE)
+    .send({ password: PASSWORD_VALIDA });
+
+  expect(res.status).toBe(204);
+  expect(JSON.stringify(authRepository.generarEnlace.mock.calls)).not.toContain('Atacante');
+  expect(authRepository.actualizarUsuario).toHaveBeenCalledTimes(1);
+  expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
+    password: PASSWORD_VALIDA,
   });
 });
 
@@ -521,104 +659,6 @@ describe('POST /api/auth/password-recovery', () => {
 
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
-  });
-});
-
-describe('POST /api/auth/password-reset', () => {
-  it('guarda la contraseña nueva y cierra todas las sesiones', async () => {
-    authRepository.verificarEnlace.mockResolvedValue({
-      user: USUARIO,
-      appMetadata: {},
-      sesion: SESION,
-    });
-    authRepository.cerrarSesion.mockResolvedValue(true);
-
-    const res = await request(createApp())
-      .post('/api/auth/password-reset')
-      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
-
-    expect(res.status).toBe(204);
-    expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
-      password: PASSWORD_VALIDA,
-    });
-    expect(authRepository.cerrarSesion).toHaveBeenCalledWith(SESION.accessToken, 'global');
-    expect(intentoLoginRepository.limpiar).toHaveBeenCalledWith(USUARIO.email);
-    expect(cookiesDe(res)).toMatch(/access_token=;/);
-    expect(cookiesDe(res)).toMatch(/refresh_token=;/);
-  });
-
-  it('responde 400 INVALID_LINK si el enlace venció o ya se usó', async () => {
-    authRepository.verificarEnlace.mockResolvedValue(null);
-
-    const res = await request(createApp())
-      .post('/api/auth/password-reset')
-      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_LINK');
-    expect(authRepository.actualizarUsuario).not.toHaveBeenCalled();
-    expect(cookiesDe(res)).toBe('');
-  });
-
-  it('si Supabase rechaza la contraseña devuelve un enlace nuevo para reintentar', async () => {
-    authRepository.verificarEnlace.mockResolvedValue({
-      user: USUARIO,
-      appMetadata: {},
-      sesion: SESION,
-    });
-    authRepository.actualizarUsuario.mockRejectedValue(
-      new PasswordRejectedError('Tu contraseña nueva tiene que ser distinta de la anterior.'),
-    );
-    authRepository.cerrarSesion.mockResolvedValue(true);
-    authRepository.generarEnlace.mockResolvedValue('token-nuevo');
-
-    const res = await request(createApp())
-      .post('/api/auth/password-reset')
-      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error).toEqual({
-      code: 'PASSWORD_REJECTED',
-      message: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
-      details: { token: 'token-nuevo' },
-    });
-    expect(authRepository.generarEnlace).toHaveBeenCalledWith(expect.anything(), {
-      email: USUARIO.email,
-    });
-    expect(authRepository.cerrarSesion).toHaveBeenCalledWith(SESION.accessToken);
-    expect(cookiesDe(res)).toBe('');
-  });
-
-  it('responde 204 aunque no se puedan cerrar las otras sesiones', async () => {
-    authRepository.verificarEnlace.mockResolvedValue({
-      user: USUARIO,
-      appMetadata: {},
-      sesion: SESION,
-    });
-    authRepository.cerrarSesion.mockRejectedValue(
-      new ExternalServiceError('el servicio de autenticación', new Error('caído')),
-    );
-    intentoLoginRepository.limpiar.mockRejectedValue(new DatabaseError(new Error('caída')));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    const res = await request(createApp())
-      .post('/api/auth/password-reset')
-      .send({ token: TOKEN_ENLACE, password: PASSWORD_VALIDA });
-
-    expect(res.status).toBe(204);
-    expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
-      password: PASSWORD_VALIDA,
-    });
-  });
-
-  it('rechaza una contraseña que no cumple los requisitos', async () => {
-    const res = await request(createApp())
-      .post('/api/auth/password-reset')
-      .send({ token: TOKEN_ENLACE, password: 'debil' });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION');
-    expect(authRepository.verificarEnlace).not.toHaveBeenCalled();
   });
 });
 

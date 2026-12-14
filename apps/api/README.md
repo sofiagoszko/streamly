@@ -29,8 +29,19 @@ SMTP con la misma cuenta que los mails de la cuenta (`SMTP_*` y `MAIL_FROM`). Si
 se reintenta en las ejecuciones siguientes, hasta 3 veces. Cada ejecución manda como mucho
 `MAX_ENVIOS_POR_EJECUCION` mails (`config/notificaciones.config.js`), para no agotar el cupo
 diario de Gmail que también usan los mails de la cuenta; si se llega a ese tope o Gmail avisa que
-se llegó al límite de envíos, los mails que faltan quedan para la próxima hora. Para ejecutarlo
+se llegó al límite de envíos, los mails que faltan quedan para la próxima hora. Entre envío y
+envío espera `ESPERA_ENTRE_ENVIOS_MS`, para que Gmail no los tome como spam. SMTP no tiene clave
+de idempotencia: si la conexión se corta después de que Gmail aceptó el mail, o si falla
+`marcarEnviadas`, el aviso se reintenta y puede llegar duplicado. Para ejecutarlo
 manualmente: `npm run job -w apps/api -- sendNotifications`.
+
+El registro manda un mail por pedido (activación o «ya tenés cuenta»). Para que nadie lo use para
+agotar el cupo diario de Gmail, tiene dos límites por IP (`RATE_LIMIT_REGISTRO` y
+`RATE_LIMIT_REGISTRO_DIARIO`) y un cupo diario de `MAX_MAILS_REGISTRO_POR_DIA` mails por proceso
+(`config/cuenta.config.js`); pasado el cupo responde 429. El job `deleteInactiveAccounts` corre
+todos los días a las 04:00 y borra las cuentas que pasan `ANTIGUEDAD_CUENTA_SIN_ACTIVAR_MS` sin
+activarse; su perfil se borra en cascada. Para ejecutarlo manualmente:
+`npm run job -w apps/api -- deleteInactiveAccounts`.
 
 ## Despliegue en Vercel
 
@@ -45,7 +56,8 @@ API ve la IP del proxy de Vercel: no detecta la región del usuario y todos comp
 límite de solicitudes por IP. `NODE_CRON_RUN` no se usa.
 
 En Vercel no corre `node-cron`. Los jobs los ejecuta el workflow `.github/workflows/jobs.yml`
-(`syncAvailability` a las 06:00 UTC y `sendNotifications` en el minuto 30 de cada hora), que
+(`syncAvailability` a las 06:00 UTC, `deleteInactiveAccounts` a las 07:00 UTC y
+`sendNotifications` en el minuto 30 de cada hora), que
 también se puede lanzar a mano desde la pestaña Actions. Corre solo si la variable del repo
 `JOBS_HABILITADOS` es `true`, y toma las claves de los secrets `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `TMDB_API_KEY`,
@@ -57,5 +69,6 @@ recuperación de contraseña y el registro de búsquedas) se lanza con `runInBac
 `utils/runInBackground.js`, que usa `waitUntil` de `@vercel/functions` para que la función
 espere a que termine. Fuera de Vercel no hace nada distinto.
 
-El cupo diario de MDBList, los cachés y el límite de solicitudes por IP viven en la memoria de
-cada instancia de la función, así que se reinician cuando Vercel la recicla.
+El cupo diario de MDBList, el de los mails de registro, los cachés y el límite de solicitudes
+por IP viven en la memoria de cada instancia de la función, así que se reinician cuando Vercel
+la recicla.

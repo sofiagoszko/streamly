@@ -1,6 +1,7 @@
 import { setTimeout as esperar } from 'node:timers/promises';
 import { RUTAS_ENLACE_MAIL } from '@buscador/shared/constants';
 import { env } from '../config/env.config.js';
+import { SMTP_CONFIG } from '../config/mail.config.js';
 import { NOTIFICACIONES_CONFIG } from '../config/notificaciones.config.js';
 import { ExternalServiceError, RateLimitError } from '../errors/index.js';
 import * as authRepository from '../repositories/auth.repository.js';
@@ -69,7 +70,7 @@ export async function enviarNotificaciones() {
   }
 
   if (!emailService.estaConfigurado()) {
-    throw new Error('Falta configurar SMTP_HOST, SMTP_USER, SMTP_PASSWORD o MAIL_FROM');
+    throw new Error(SMTP_CONFIG.MENSAJE_SIN_CONFIGURAR);
   }
 
   const grupos = agruparPorMail(notificaciones);

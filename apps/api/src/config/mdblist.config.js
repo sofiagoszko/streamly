@@ -1,9 +1,8 @@
 import { FUENTE_PUNTUACION, TIPO_TITULO } from '@buscador/shared/constants';
-import { crearLimite } from './rateLimit.config.js';
+import { ONE_DAY_MINUTES, crearLimite } from './rateLimit.config.js';
 
 const ONE_MINUTE_MS = 60 * 1000;
 const ONE_HOUR_MS = 60 * ONE_MINUTE_MS;
-const ONE_DAY_MINUTES = 24 * 60;
 
 export const RUTA_MDBLIST_POR_TIPO = Object.freeze({
   [TIPO_TITULO.PELICULA]: 'movie',

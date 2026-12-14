@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  accountActivationSchema,
   accountDeletionSchema,
   emailChangeSchema,
   linkTokenSchema,
@@ -17,6 +18,7 @@ import {
   RATE_LIMIT_INICIO_SESION,
   RATE_LIMIT_RECUPERACION,
   RATE_LIMIT_REGISTRO,
+  RATE_LIMIT_REGISTRO_DIARIO,
 } from '../config/cuenta.config.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -27,6 +29,7 @@ export const authRoutes = Router();
 
 const limitarRecuperacion = rateLimit(RATE_LIMIT_RECUPERACION);
 const limitarRegistro = rateLimit(RATE_LIMIT_REGISTRO);
+const limitarRegistroDiario = rateLimit(RATE_LIMIT_REGISTRO_DIARIO);
 const limitarInicioSesion = rateLimit(RATE_LIMIT_INICIO_SESION);
 const limitarEnlaceCuenta = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
 const limitarActivacion = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
@@ -37,13 +40,20 @@ const limitarEliminarCuenta = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 authRoutes.post(
   '/sign-up',
   limitarRegistro,
+  limitarRegistroDiario,
   validate({ body: signUpSchema }),
   cuentaController.registrar,
 );
 authRoutes.post(
-  '/account-activation',
+  '/account-activation/verify',
   limitarActivacion,
   validate({ body: linkTokenSchema }),
+  cuentaController.abrirEnlaceActivacion,
+);
+authRoutes.post(
+  '/account-activation',
+  limitarActivacion,
+  validate({ body: accountActivationSchema }),
   cuentaController.activarCuenta,
 );
 authRoutes.post(
@@ -60,6 +70,12 @@ authRoutes.post(
   limitarRecuperacion,
   validate({ body: passwordRecoverySchema }),
   cuentaController.solicitarRecuperacion,
+);
+authRoutes.post(
+  '/password-reset/verify',
+  limitarEnlaceCuenta,
+  validate({ body: linkTokenSchema }),
+  cuentaController.abrirEnlaceRecuperacion,
 );
 authRoutes.post(
   '/password-reset',

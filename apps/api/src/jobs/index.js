@@ -1,9 +1,10 @@
 import cron from 'node-cron';
 import { JOBS_CONFIG } from '../config/jobs.config.js';
+import { deleteInactiveAccounts } from './deleteInactiveAccounts.job.js';
 import { sendNotifications } from './sendNotifications.job.js';
 import { syncAvailability } from './syncAvailability.job.js';
 
-const JOBS = Object.freeze({ syncAvailability, sendNotifications });
+const JOBS = Object.freeze({ syncAvailability, sendNotifications, deleteInactiveAccounts });
 
 let tasks;
 
@@ -35,6 +36,20 @@ async function ejecutarEnvioProgramado() {
   }
 }
 
+async function ejecutarLimpiezaProgramada() {
+  try {
+    const { eliminadas, errores } = await deleteInactiveAccounts();
+    if (eliminadas + errores.length > 0) {
+      console.info('Terminó la limpieza de cuentas sin activar', {
+        eliminadas,
+        errores: errores.length,
+      });
+    }
+  } catch (error) {
+    console.error('Falló la limpieza de cuentas sin activar', error);
+  }
+}
+
 function programar(nombre, expresion, tarea) {
   return cron.schedule(expresion, tarea, {
     name: nombre,
@@ -55,6 +70,11 @@ export function registerJobs() {
       'sendNotifications',
       JOBS_CONFIG.SEND_NOTIFICATIONS_SCHEDULE,
       ejecutarEnvioProgramado,
+    ),
+    programar(
+      'deleteInactiveAccounts',
+      JOBS_CONFIG.DELETE_INACTIVE_ACCOUNTS_SCHEDULE,
+      ejecutarLimpiezaProgramada,
     ),
   ];
 

@@ -9,19 +9,14 @@ import { ButtonLink } from '../../components/ui/ButtonLink.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
 import { FormError } from '../../components/ui/FormError.jsx';
 import { RUTAS } from '../../app/rutas.js';
-import { CamposPasswordNueva } from './CamposPasswordNueva.jsx';
 import { ListaBeneficios } from './ListaBeneficios.jsx';
 import { TarjetaAuth } from './TarjetaAuth.jsx';
 import { TarjetaMailEnviado } from './TarjetaMailEnviado.jsx';
 import { registrar } from './auth.api.js';
 
-/** E4HU2: registro con mail y contraseña. La cuenta queda inactiva hasta abrir el enlace del mail. */
+/** E4HU2: registro con mail. La contraseña se elige al abrir el enlace de activación del mail. */
 export function PaginaRegistro() {
-  const { values, field, validate } = useZodForm(signUpFormSchema, {
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
+  const { field, validate } = useZodForm(signUpFormSchema, { email: '' });
   const { submitting, error, submit } = useFormSubmit();
   const [emailRegistrado, setEmailRegistrado] = useState(null);
 
@@ -31,7 +26,7 @@ export function PaginaRegistro() {
     if (!datos) {
       return;
     }
-    const { ok } = await submit(() => registrar({ email: datos.email, password: datos.password }));
+    const { ok } = await submit(() => registrar({ email: datos.email }));
     if (ok) {
       setEmailRegistrado(datos.email);
     }
@@ -42,9 +37,9 @@ export function PaginaRegistro() {
       <TarjetaMailEnviado
         descripcion={
           <>
-            Te enviamos un enlace de activación a{' '}
-            <strong className="text-foreground">{emailRegistrado}</strong>. Abrilo para activar tu
-            cuenta. El enlace vence a los {MINUTOS_VENCIMIENTO_ENLACE} minutos.
+            Te enviamos un mail a <strong className="text-foreground">{emailRegistrado}</strong> con
+            los pasos para seguir. Si es una cuenta nueva, abrí el enlace para elegir tu contraseña.
+            El enlace vence a los {MINUTOS_VENCIMIENTO_ENLACE} minutos.
           </>
         }
       >
@@ -74,7 +69,6 @@ export function PaginaRegistro() {
             placeholder="vos@mail.com"
             {...field('email')}
           />
-          <CamposPasswordNueva field={field} values={values} />
 
           <FormError>{error?.message}</FormError>
 

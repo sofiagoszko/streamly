@@ -1,6 +1,7 @@
 import * as smtpIntegration from '../integrations/smtp.integration.js';
 import { LOGO_ATTACHMENT } from '../emails/layout.email.js';
 import { mailActivacionCuenta } from '../emails/activacionCuenta.email.js';
+import { mailCuentaExistente } from '../emails/cuentaExistente.email.js';
 import { mailRecuperacionPassword } from '../emails/recuperacionPassword.email.js';
 import { mailConfirmacionCambioMail } from '../emails/confirmacionCambioMail.email.js';
 import { mailAvisoCambioMail } from '../emails/avisoCambioMail.email.js';
@@ -16,6 +17,10 @@ function enviar(destinatario, mail) {
 
 export function enviarActivacionCuenta(email, enlace) {
   return enviar(email, mailActivacionCuenta({ enlace }));
+}
+
+export function enviarAvisoCuentaExistente(email, enlace) {
+  return enviar(email, mailCuentaExistente({ enlace }));
 }
 
 export function enviarRecuperacionPassword(email, enlace) {

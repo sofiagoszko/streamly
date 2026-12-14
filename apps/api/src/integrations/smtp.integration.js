@@ -13,10 +13,7 @@ export function isConfigured() {
 
 function obtenerTransporter() {
   if (!isConfigured()) {
-    throw new ExternalServiceError(
-      SERVICIO,
-      new Error('Falta configurar SMTP_HOST, SMTP_USER, SMTP_PASSWORD o MAIL_FROM'),
-    );
+    throw new ExternalServiceError(SERVICIO, new Error(SMTP_CONFIG.MENSAJE_SIN_CONFIGURAR));
   }
 
   transporter ??= nodemailer.createTransport({

@@ -8,7 +8,7 @@ export async function buscar(req, res) {
   res.json({ data });
 
   runInBackground(
-    registroBusquedaService.registrarBusquedaSinEsperar({
+    registroBusquedaService.registrarBusquedaSinFallar({
       filtros,
       usuarioId: req.user?.id ?? null,
       ip: req.ip,

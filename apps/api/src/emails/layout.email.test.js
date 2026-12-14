@@ -4,6 +4,7 @@ import { APP_NAME } from '@buscador/shared/constants';
 import { LOGO_ATTACHMENT, renderEmail } from './layout.email.js';
 import { mailActivacionCuenta } from './activacionCuenta.email.js';
 import { mailAvisoCambioMail } from './avisoCambioMail.email.js';
+import { mailCuentaExistente } from './cuentaExistente.email.js';
 import { mailRecuperacionPassword } from './recuperacionPassword.email.js';
 import { mailAvisoDisponibilidad } from './avisoDisponibilidad.email.js';
 
@@ -59,8 +60,18 @@ describe('mailActivacionCuenta', () => {
     const mail = mailActivacionCuenta({ enlace: 'http://localhost/activar-cuenta#token=abc' });
 
     expect(mail.subject).toBe(`Activá tu cuenta de ${APP_NAME}`);
-    expect(mail.text).toContain('Activar cuenta: http://localhost/activar-cuenta#token=abc');
+    expect(mail.text).toContain('Elegir contraseña: http://localhost/activar-cuenta#token=abc');
     expect(mail.text).toMatch(/vence a los 30 minutos/);
+  });
+});
+
+describe('mailCuentaExistente', () => {
+  it('lleva al inicio de sesión sin ningún token', () => {
+    const mail = mailCuentaExistente({ enlace: 'http://localhost/iniciar-sesion' });
+
+    expect(mail.subject).toBe(`Ya tenés una cuenta de ${APP_NAME}`);
+    expect(mail.text).toContain('Iniciar sesión: http://localhost/iniciar-sesion');
+    expect(mail.text).not.toContain('token');
   });
 });
 

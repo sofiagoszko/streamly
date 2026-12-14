@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: '0 6 * * *'
     - cron: '30 * * * *'
+    - cron: '0 7 * * *'
   workflow_dispatch:
     inputs:
       job:
@@ -13,14 +14,15 @@ on:
         options:
           - syncAvailability
           - sendNotifications
+          - deleteInactiveAccounts
 
 jobs:
   ejecutar:
-    name: ${{ github.event.inputs.job || (github.event.schedule == '0 6 * * *' && 'syncAvailability' || 'sendNotifications') }}
+    name: ${{ github.event.inputs.job || fromJSON('{"0 6 * * *":"syncAvailability","30 * * * *":"sendNotifications","0 7 * * *":"deleteInactiveAccounts"}')[github.event.schedule] }}
     if: vars.JOBS_HABILITADOS == 'true'
     runs-on: ubuntu-latest
     concurrency:
-      group: job-${{ github.event.inputs.job || (github.event.schedule == '0 6 * * *' && 'syncAvailability' || 'sendNotifications') }}
+      group: job-${{ github.event.inputs.job || fromJSON('{"0 6 * * *":"syncAvailability","30 * * * *":"sendNotifications","0 7 * * *":"deleteInactiveAccounts"}')[github.event.schedule] }}
       cancel-in-progress: false
     env:
       NODE_ENV: production
@@ -49,4 +51,4 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run job -w apps/api -- ${{ github.event.inputs.job || (github.event.schedule == '0 6 * * *' && 'syncAvailability' || 'sendNotifications') }}
+      - run: npm run job -w apps/api -- ${{ github.event.inputs.job || fromJSON('{"0 6 * * *":"syncAvailability","30 * * * *":"sendNotifications","0 7 * * *":"deleteInactiveAccounts"}')[github.event.schedule] }}

@@ -12,7 +12,7 @@ export const RUTAS = Object.freeze({
   ADMIN: '/admin',
   ADMIN_METRICAS: '/admin/metricas',
   ADMIN_USUARIOS: '/admin/usuarios',
-  INICIAR_SESION: '/iniciar-sesion',
+  INICIAR_SESION: RUTAS_ENLACE_MAIL.INICIAR_SESION,
   REGISTRO: '/registro',
   RECUPERAR_PASSWORD: '/recuperar-contrasena',
   RESTABLECER_PASSWORD: RUTAS_ENLACE_MAIL.RESTABLECER_PASSWORD,

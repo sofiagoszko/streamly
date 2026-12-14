@@ -80,7 +80,7 @@ describe('Inicio de sesión (E4HU2)', () => {
     mockApi({
       signIn: async () => {
         throw new ApiError({
-          status: 403,
+          status: 401,
           code: 'ACCOUNT_NOT_ACTIVATED',
           message: 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail.',
         });

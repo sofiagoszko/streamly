@@ -27,73 +27,41 @@ function mockApi({ signUp } = {}) {
   });
 }
 
-function requisito(texto) {
-  return screen.getByText(texto).closest('li');
-}
-
-async function completarFormulario(user, { email, password, confirmPassword = password }) {
-  await user.type(await screen.findByLabelText('Mail'), email);
-  await user.type(screen.getByLabelText('Contraseña'), password);
-  await user.type(screen.getByLabelText('Repetí la contraseña'), confirmPassword);
-}
-
 beforeEach(() => {
   vi.resetAllMocks();
   mockApi({ signUp: async () => undefined });
 });
 
 describe('Registro (E4HU2)', () => {
-  it('marca los requisitos de la contraseña a medida que se cumplen', async () => {
-    const user = userEvent.setup();
+  it('pide solo el mail: la contraseña se elige al activar la cuenta', async () => {
     renderRoute('/registro');
 
-    const campo = await screen.findByLabelText('Contraseña');
-    expect(requisito('Una mayúscula')).toHaveTextContent('(pendiente)');
-
-    await user.type(campo, 'Abc');
-
-    expect(requisito('Una mayúscula')).toHaveTextContent('(cumplido)');
-    expect(requisito('Una minúscula')).toHaveTextContent('(cumplido)');
-    expect(requisito('Un número')).toHaveTextContent('(pendiente)');
-    expect(requisito('Al menos 8 caracteres')).toHaveTextContent('(pendiente)');
+    expect(await screen.findByLabelText('Mail')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument();
   });
 
-  it('avisa al salir del campo si las contraseñas no coinciden', async () => {
+  it('no envía un mail inválido y lleva el foco al campo', async () => {
     const user = userEvent.setup();
     renderRoute('/registro');
 
-    await completarFormulario(user, {
-      email: 'ana@mail.com',
-      password: 'Segura#2026',
-      confirmPassword: 'Segura#2027',
-    });
-    await user.tab();
-
-    expect(await screen.findByText('Las contraseñas no coinciden')).toBeInTheDocument();
-  }, 10_000);
-
-  it('no envía el formulario si la contraseña es débil y lleva el foco al campo', async () => {
-    const user = userEvent.setup();
-    renderRoute('/registro');
-
-    await completarFormulario(user, { email: 'ana@mail.com', password: 'debil' });
+    await user.type(await screen.findByLabelText('Mail'), 'no-es-un-mail');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(screen.getByLabelText('Contraseña')).toHaveFocus();
-    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Mail')).toHaveFocus();
+    expect(screen.getByLabelText('Mail')).toHaveAttribute('aria-invalid', 'true');
     expect(request).not.toHaveBeenCalledWith('/auth/sign-up', expect.anything());
-  }, 10_000);
+  });
 
-  it('crea la cuenta y avisa que se mandó el enlace de activación, sin iniciar sesión', async () => {
+  it('avisa que mandó el mail sin decir si la cuenta ya existía y no inicia sesión', async () => {
     const user = userEvent.setup();
     renderRoute('/registro');
 
-    await completarFormulario(user, { email: 'ana@mail.com', password: 'Segura#2026' });
+    await user.type(await screen.findByLabelText('Mail'), 'ana@mail.com');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(await screen.findByRole('heading', { name: 'Revisá tu mail' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Te enviamos un enlace de activación a ana@mail.com.',
+      'Te enviamos un mail a ana@mail.com con los pasos para seguir.',
     );
     expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
       'href',
@@ -101,27 +69,27 @@ describe('Registro (E4HU2)', () => {
     );
     expect(request).toHaveBeenCalledWith('/auth/sign-up', {
       method: 'POST',
-      body: { email: 'ana@mail.com', password: 'Segura#2026' },
+      body: { email: 'ana@mail.com' },
     });
-  }, 10_000);
+  });
 
-  it('muestra el error de la API si el mail ya está registrado', async () => {
+  it('muestra el error de la API si no se pudo registrar', async () => {
     mockApi({
       signUp: async () => {
         throw new ApiError({
-          status: 409,
-          code: 'CONFLICT',
-          message: 'Ese mail ya está registrado. Iniciá sesión o usá otro mail.',
+          status: 429,
+          code: 'RATE_LIMITED',
+          message: 'Hay demasiadas solicitudes en este momento. Probá de nuevo en unos minutos.',
         });
       },
     });
     const user = userEvent.setup();
     renderRoute('/registro');
 
-    await completarFormulario(user, { email: 'ana@mail.com', password: 'Segura#2026' });
+    await user.type(await screen.findByLabelText('Mail'), 'ana@mail.com');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(await screen.findByText(/Ese mail ya está registrado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hay demasiadas solicitudes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
-  }, 10_000);
+  });
 });

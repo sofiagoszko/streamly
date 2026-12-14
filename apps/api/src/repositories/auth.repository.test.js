@@ -25,6 +25,7 @@ vi.mock('../config/supabase.config.js', () => {
           generateLink: vi.fn(),
           getUserById: vi.fn(),
           updateUserById: vi.fn(),
+          listUsers: vi.fn(),
         },
       },
     },
@@ -208,33 +209,76 @@ describe('generarEnlace', () => {
     });
   });
 
-  it('crea la cuenta sin activar con la contraseña y devuelve el token de activación', async () => {
+  it('crea la cuenta sin activar y sin contraseña y devuelve el token de activación', async () => {
     supabaseAdmin.auth.admin.generateLink.mockResolvedValue({
       data: { properties: { hashed_token: 'hash' }, user: {} },
       error: null,
     });
 
-    await expect(
-      authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com', password: 'Segura#2026' }),
-    ).resolves.toBe('hash');
+    await expect(authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com' })).resolves.toBe(
+      'hash',
+    );
     expect(supabaseAdmin.auth.admin.generateLink).toHaveBeenCalledWith({
-      type: 'signup',
+      type: 'invite',
       email: 'a@mail.com',
-      password: 'Segura#2026',
     });
   });
 
-  it('lanza ConflictError con el mensaje del registro si la cuenta ya está activada', async () => {
+  it('lanza ConflictError si la cuenta ya está activada', async () => {
     supabaseAdmin.auth.admin.generateLink.mockResolvedValue(
       fallo(new AuthApiError('Email exists', 422, 'email_exists')),
     );
 
-    const error = await authRepository
-      .generarEnlace(ACTIVACION, { email: 'a@mail.com', password: 'Segura#2026' })
-      .catch((e) => e);
+    await expect(
+      authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com' }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
 
-    expect(error).toBeInstanceOf(ConflictError);
-    expect(error.message).toBe('Ese mail ya está registrado. Iniciá sesión o usá otro mail.');
+describe('listarUsuariosSinActivar', () => {
+  const CORTE = new Date('2026-12-07T00:00:00Z');
+  const usuario = (id, { creado, confirmado = null }) => ({
+    id,
+    created_at: creado,
+    email_confirmed_at: confirmado,
+  });
+
+  it('recorre todas las páginas y devuelve solo las cuentas sin activar anteriores al corte', async () => {
+    const primeraPagina = Array.from({ length: 1000 }, (_, i) =>
+      usuario(`activa-${i}`, {
+        creado: '2026-01-01T00:00:00Z',
+        confirmado: '2026-01-01T00:05:00Z',
+      }),
+    );
+    primeraPagina[0] = usuario('vieja', { creado: '2026-12-01T00:00:00Z' });
+    supabaseAdmin.auth.admin.listUsers
+      .mockResolvedValueOnce({ data: { users: primeraPagina }, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          users: [
+            usuario('reciente', { creado: '2026-12-10T00:00:00Z' }),
+            usuario('otra-vieja', { creado: '2026-11-01T00:00:00Z' }),
+          ],
+        },
+        error: null,
+      });
+
+    await expect(authRepository.listarUsuariosSinActivar(CORTE)).resolves.toEqual([
+      'vieja',
+      'otra-vieja',
+    ]);
+    expect(supabaseAdmin.auth.admin.listUsers).toHaveBeenNthCalledWith(2, {
+      page: 2,
+      perPage: 1000,
+    });
+  });
+
+  it('lanza ExternalServiceError si Supabase Auth falla', async () => {
+    supabaseAdmin.auth.admin.listUsers.mockResolvedValue(fallo(CAIDO));
+
+    await expect(authRepository.listarUsuariosSinActivar(CORTE)).rejects.toBeInstanceOf(
+      ExternalServiceError,
+    );
   });
 });
 
