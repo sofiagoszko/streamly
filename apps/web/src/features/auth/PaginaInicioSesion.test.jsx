@@ -76,6 +76,26 @@ describe('Inicio de sesión (E4HU2)', () => {
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
   });
 
+  it('explica qué hacer si la cuenta todavía no está activada', async () => {
+    mockApi({
+      signIn: async () => {
+        throw new ApiError({
+          status: 403,
+          code: 'ACCOUNT_NOT_ACTIVATED',
+          message: 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail.',
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderRoute('/iniciar-sesion');
+
+    await ingresar(user, 'Segura#2026');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tu cuenta todavía no está activada.',
+    );
+  });
+
   it('pide completar los campos antes de enviar', async () => {
     const user = userEvent.setup();
     renderRoute('/iniciar-sesion');

@@ -1,14 +1,9 @@
 import { env } from './env.config.js';
 import { crearLimite } from './rateLimit.config.js';
 
-export const COOLDOWN_RECUPERACION = Object.freeze({
-  TTL_MS: 60_000,
-  MAX_ENTRADAS: 1000,
-});
-
-export const COOLDOWN_CAMBIO_MAIL = Object.freeze({
-  TTL_MS: 60_000,
-  MAX_ENTRADAS: 1000,
+export const COOLDOWN_ENVIO_MAIL = Object.freeze({
+  ttlMs: 60_000,
+  maxEntries: 1000,
 });
 
 export const MAX_INTENTOS_LOGIN = 5;

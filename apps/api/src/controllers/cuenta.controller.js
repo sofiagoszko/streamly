@@ -1,6 +1,16 @@
 import { clearSessionCookies, setSessionCookies } from '../config/cookies.config.js';
 import * as cuentaService from '../services/cuenta.service.js';
 
+export async function registrar(req, res) {
+  await cuentaService.registrarUsuario(req.validated.body);
+  res.status(202).end();
+}
+
+export async function activarCuenta(req, res) {
+  await cuentaService.activarCuenta(req.validated.body);
+  res.status(204).end();
+}
+
 export function solicitarRecuperacion(req, res) {
   cuentaService.solicitarRecuperacion(req.validated.body);
   res.status(202).end();

@@ -9,8 +9,6 @@ vi.mock('../../services/api.service.js', async (importOriginal) => ({
   request: vi.fn(),
 }));
 
-const USUARIO = { id: 'u1', email: 'ana@mail.com' };
-
 function mockApi({ signUp } = {}) {
   request.mockImplementation(async (path) => {
     if (path === '/auth/session') {
@@ -41,7 +39,7 @@ async function completarFormulario(user, { email, password, confirmPassword = pa
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockApi({ signUp: async () => ({ user: USUARIO }) });
+  mockApi({ signUp: async () => undefined });
 });
 
 describe('Registro (E4HU2)', () => {
@@ -86,19 +84,21 @@ describe('Registro (E4HU2)', () => {
     expect(request).not.toHaveBeenCalledWith('/auth/sign-up', expect.anything());
   }, 10_000);
 
-  it('crea la cuenta, deja la sesión iniciada y lleva al inicio', async () => {
+  it('crea la cuenta y avisa que se mandó el enlace de activación, sin iniciar sesión', async () => {
     const user = userEvent.setup();
     renderRoute('/registro');
 
     await completarFormulario(user, { email: 'ana@mail.com', password: 'Segura#2026' });
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Una búsqueda. Todas tus plataformas.' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Menú de la cuenta de ana@mail.com' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Revisá tu mail' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Te enviamos un enlace de activación a ana@mail.com.',
+    );
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute(
+      'href',
+      '/iniciar-sesion',
+    );
     expect(request).toHaveBeenCalledWith('/auth/sign-up', {
       method: 'POST',
       body: { email: 'ana@mail.com', password: 'Segura#2026' },

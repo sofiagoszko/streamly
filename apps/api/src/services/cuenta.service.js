@@ -3,11 +3,7 @@ import * as authRepository from '../repositories/auth.repository.js';
 import * as intentoLoginRepository from '../repositories/intentoLogin.repository.js';
 import * as authService from './auth.service.js';
 import * as emailService from './email.service.js';
-import {
-  COOLDOWN_CAMBIO_MAIL,
-  COOLDOWN_RECUPERACION,
-  crearEnlace,
-} from '../config/cuenta.config.js';
+import { COOLDOWN_ENVIO_MAIL, crearEnlace } from '../config/cuenta.config.js';
 import {
   ConflictError,
   InvalidLinkError,
@@ -19,15 +15,9 @@ import { createTtlCache } from '../utils/ttlCache.js';
 
 const { TIPO_ENLACE } = authRepository;
 
-const recuperacionesRecientes = createTtlCache({
-  ttlMs: COOLDOWN_RECUPERACION.TTL_MS,
-  maxEntries: COOLDOWN_RECUPERACION.MAX_ENTRADAS,
-});
-
-const cambiosMailRecientes = createTtlCache({
-  ttlMs: COOLDOWN_CAMBIO_MAIL.TTL_MS,
-  maxEntries: COOLDOWN_CAMBIO_MAIL.MAX_ENTRADAS,
-});
+const recuperacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
+const cambiosMailRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
+const activacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
 
 function logError(contexto, error) {
   console.error(contexto, {
@@ -35,6 +25,29 @@ function logError(contexto, error) {
     message: error?.message,
     causa: error?.cause?.code,
   });
+}
+
+export function registrarUsuario({ email, password }) {
+  return activacionesRecientes.getOrSet(email.toLowerCase(), () =>
+    enviarActivacion(email, password),
+  );
+}
+
+async function enviarActivacion(email, password) {
+  const token = await authRepository.generarEnlace(TIPO_ENLACE.ACTIVACION, { email, password });
+  await emailService.enviarActivacionCuenta(
+    email,
+    crearEnlace(RUTAS_ENLACE_MAIL.ACTIVAR_CUENTA, token),
+  );
+}
+
+export async function activarCuenta({ token }) {
+  const { sesion } = await verificarEnlace(TIPO_ENLACE.ACTIVACION, token);
+  if (sesion) {
+    await intentar('No se pudo revocar la sesión del enlace', () =>
+      authService.cerrarSesion(sesion),
+    );
+  }
 }
 
 export function solicitarRecuperacion({ email }) {

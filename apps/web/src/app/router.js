@@ -12,6 +12,7 @@ import { PaginaInicioSesion } from '../features/auth/PaginaInicioSesion.jsx';
 import { PaginaRegistro } from '../features/auth/PaginaRegistro.jsx';
 import { PaginaRecuperarPassword } from '../features/auth/PaginaRecuperarPassword.jsx';
 import { PaginaRestablecerPassword } from '../features/auth/PaginaRestablecerPassword.jsx';
+import { PaginaActivarCuenta } from '../features/auth/PaginaActivarCuenta.jsx';
 import { PaginaCuenta } from '../features/cuenta/PaginaCuenta.jsx';
 import { PaginaConfirmarMail } from '../features/cuenta/PaginaConfirmarMail.jsx';
 import { SoloConSesion } from '../features/auth/SoloConSesion.jsx';
@@ -106,6 +107,7 @@ export const routes = [
           },
           { path: RUTAS.RESTABLECER_PASSWORD, Component: PaginaRestablecerPassword },
           { path: RUTAS.CONFIRMAR_MAIL, Component: PaginaConfirmarMail },
+          { path: RUTAS.ACTIVAR_CUENTA, Component: PaginaActivarCuenta },
         ],
       },
     ],

@@ -115,7 +115,8 @@ supabase/
 | `/admin/metricas`         | admin  | Pestaña «Métricas»: totales y rankings de uso por período                                                                     |
 | `/admin/usuarios`         | admin  | Pestaña «Usuarios»: listado paginado con búsqueda por mail y filtros por región y estado                                      |
 | `/iniciar-sesion`         |        | Inicio de sesión (solo sin sesión)                                                                                            |
-| `/registro`               |        | Registro (solo sin sesión)                                                                                                    |
+| `/registro`               |        | Registro (solo sin sesión). La cuenta queda inactiva hasta abrir el enlace de activación que llega por mail                   |
+| `/activar-cuenta`         |        | Activar la cuenta desde el enlace del mail                                                                                    |
 | `/recuperar-contrasena`   |        | Pedir un enlace por mail para restablecer la contraseña (solo sin sesión)                                                     |
 | `/restablecer-contrasena` |        | Elegir una contraseña nueva desde el enlace del mail                                                                          |
 | `/confirmar-mail`         |        | Confirmar el cambio de mail desde el enlace del mail                                                                          |
@@ -193,7 +194,8 @@ Todas las rutas empiezan con `/api`. Las respuestas exitosas tienen la forma `{ 
 | Método | Ruta                         | Sesión | Descripción                                             |
 | ------ | ---------------------------- | :----: | ------------------------------------------------------- |
 | GET    | `/health`                    |        | Estado de la API                                        |
-| POST   | `/auth/sign-up`              |        | Registro con mail y contraseña                          |
+| POST   | `/auth/sign-up`              |        | Crea la cuenta inactiva y manda el enlace de activación |
+| POST   | `/auth/account-activation`   |        | Activa la cuenta con el token del enlace                |
 | POST   | `/auth/sign-in`              |        | Inicio de sesión (la sesión viaja en cookies httpOnly)  |
 | POST   | `/auth/sign-out`             |        | Cierre de sesión                                        |
 | GET    | `/auth/session`              |        | Usuario de la sesión actual (con `esAdmin`), o `null`   |
@@ -204,7 +206,7 @@ Todas las rutas empiezan con `/api`. Las respuestas exitosas tienen la forma `{ 
 | POST   | `/auth/email-change/confirm` |        | Confirma el cambio de mail con el token del enlace      |
 | DELETE | `/auth/account`              |   sí   | Elimina la cuenta y todos sus datos                     |
 
-`/auth/sign-up`, `/auth/sign-in` y `/auth/session` devuelven el usuario como `{ id, email, esAdmin }`. El rol se consulta solo en esos endpoints y no en cada request.
+`/auth/sign-in` y `/auth/session` devuelven el usuario como `{ id, email, esAdmin }`. `/auth/sign-up` no inicia sesión: responde 202 y, si el mail ya tiene una cuenta sin activar, vuelve a mandar el enlace. Iniciar sesión con una cuenta sin activar responde 403 con el código `ACCOUNT_NOT_ACTIVATED`. El rol se consulta solo en esos endpoints y no en cada request.
 
 ### Búsqueda y títulos
 

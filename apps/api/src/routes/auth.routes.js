@@ -29,6 +29,7 @@ const limitarRecuperacion = rateLimit(RATE_LIMIT_RECUPERACION);
 const limitarRegistro = rateLimit(RATE_LIMIT_REGISTRO);
 const limitarInicioSesion = rateLimit(RATE_LIMIT_INICIO_SESION);
 const limitarEnlaceCuenta = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
+const limitarActivacion = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
 const limitarCambioPassword = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 const limitarCambioMail = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 const limitarEliminarCuenta = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
@@ -37,7 +38,13 @@ authRoutes.post(
   '/sign-up',
   limitarRegistro,
   validate({ body: signUpSchema }),
-  authController.registrar,
+  cuentaController.registrar,
+);
+authRoutes.post(
+  '/account-activation',
+  limitarActivacion,
+  validate({ body: linkTokenSchema }),
+  cuentaController.activarCuenta,
 );
 authRoutes.post(
   '/sign-in',

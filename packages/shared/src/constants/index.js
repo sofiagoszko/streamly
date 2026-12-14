@@ -187,5 +187,6 @@ export const MINUTOS_VENCIMIENTO_ENLACE = 30;
 export const RUTAS_ENLACE_MAIL = Object.freeze({
   RESTABLECER_PASSWORD: '/restablecer-contrasena',
   CONFIRMAR_MAIL: '/confirmar-mail',
+  ACTIVAR_CUENTA: '/activar-cuenta',
   DETALLE_TITULO: '/titulos/:tipo/:tmdbId',
 });

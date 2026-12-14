@@ -11,7 +11,7 @@ async function fetchCurrentUser() {
 /**
  * Mantiene el usuario autenticado. Los tokens viven en cookies httpOnly:
  * el front solo pregunta a la API quién es el usuario actual.
- * signUp y signIn lanzan ApiError si la API rechaza los datos.
+ * signIn lanza ApiError si la API rechaza los datos.
  */
 export function SessionProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -28,15 +28,6 @@ export function SessionProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const signUp = useCallback(async ({ email, password }) => {
-    const data = await request(RUTAS_API_AUTH.REGISTRO, {
-      method: 'POST',
-      body: { email, password },
-    });
-    setUser(data.user);
-    return data.user;
   }, []);
 
   const signIn = useCallback(async ({ email, password }) => {
@@ -58,8 +49,8 @@ export function SessionProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, signUp, signIn, signOut, reloadSession }),
-    [user, loading, signUp, signIn, signOut, reloadSession],
+    () => ({ user, loading, signIn, signOut, reloadSession }),
+    [user, loading, signIn, signOut, reloadSession],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

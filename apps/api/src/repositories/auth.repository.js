@@ -5,6 +5,7 @@ import { JWT_CONFIG, supabaseJwks } from '../config/jwt.config.js';
 import {
   ConflictError,
   ExternalServiceError,
+  InactiveAccountError,
   PasswordRejectedError,
   RateLimitError,
 } from '../errors/index.js';
@@ -29,7 +30,16 @@ export const ALCANCE_SESION = Object.freeze({ LOCAL: 'local', GLOBAL: 'global' }
 
 export const TIPO_ENLACE = Object.freeze({
   RECUPERACION: Object.freeze({ generar: 'recovery', verificar: 'recovery' }),
-  CAMBIO_MAIL: Object.freeze({ generar: 'email_change_new', verificar: 'email_change' }),
+  CAMBIO_MAIL: Object.freeze({
+    generar: 'email_change_new',
+    verificar: 'email_change',
+    mensajeConflicto: 'No podés usar ese mail. Probá con otro.',
+  }),
+  ACTIVACION: Object.freeze({
+    generar: 'signup',
+    verificar: 'email',
+    mensajeConflicto: 'Ese mail ya está registrado. Iniciá sesión o usá otro mail.',
+  }),
 });
 
 /** @returns {Sesion} */
@@ -77,27 +87,6 @@ function errorDelServicio(error) {
 }
 
 /**
- * Crea el usuario con el mail ya confirmado (la HU no pide verificar el mail).
- * El perfil lo crea el trigger `al_crear_usuario` de la base.
- * @returns {Promise<UsuarioSesion>}
- */
-export async function crearUsuario(email, password) {
-  const { data, error } = await supabaseAdmin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-
-  if (error) {
-    if (error.code === 'email_exists') {
-      throw new ConflictError('Ese mail ya está registrado. Iniciá sesión o usá otro mail.');
-    }
-    throw errorDelServicio(error);
-  }
-  return toUsuario(data.user);
-}
-
-/**
  * @returns {Promise<Sesion | null>} null si el mail o la contraseña no coinciden
  */
 export async function iniciarSesionConPassword(email, password) {
@@ -106,6 +95,9 @@ export async function iniciarSesionConPassword(email, password) {
   if (error) {
     if (error.code === 'invalid_credentials') {
       return null;
+    }
+    if (error.code === 'email_not_confirmed') {
+      throw new InactiveAccountError();
     }
     throw errorDelServicio(error);
   }
@@ -176,19 +168,22 @@ export async function cerrarSesion(accessToken, alcance = ALCANCE_SESION.LOCAL) 
   return true;
 }
 
-export async function generarEnlace(tipo, { email, nuevoEmail }) {
+const CODIGOS_MAIL_EN_USO = new Set(['email_exists', 'user_already_exists']);
+
+export async function generarEnlace(tipo, { email, nuevoEmail, password }) {
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
     type: tipo.generar,
     email,
     ...(nuevoEmail && { newEmail: nuevoEmail }),
+    ...(password && { password }),
   });
 
   if (error) {
     if (error.code === 'user_not_found') {
       return null;
     }
-    if (error.code === 'email_exists') {
-      throw new ConflictError('No podés usar ese mail. Probá con otro.');
+    if (CODIGOS_MAIL_EN_USO.has(error.code)) {
+      throw new ConflictError(tipo.mensajeConflicto);
     }
     throw errorDelServicio(error);
   }

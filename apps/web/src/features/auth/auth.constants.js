@@ -1,6 +1,7 @@
 export const RUTAS_API_AUTH = Object.freeze({
   SESION: '/auth/session',
   REGISTRO: '/auth/sign-up',
+  ACTIVAR_CUENTA: '/auth/account-activation',
   INICIO_SESION: '/auth/sign-in',
   CIERRE_SESION: '/auth/sign-out',
   RECUPERAR_PASSWORD: '/auth/password-recovery',

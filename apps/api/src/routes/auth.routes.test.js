@@ -10,6 +10,7 @@ import {
   ConflictError,
   DatabaseError,
   ExternalServiceError,
+  InactiveAccountError,
   PasswordRejectedError,
   RateLimitError,
 } from '../errors/index.js';
@@ -49,31 +50,68 @@ beforeEach(() => {
 });
 
 describe('POST /api/auth/sign-up', () => {
-  it('registra al usuario, inicia la sesión y guarda los tokens en cookies httpOnly', async () => {
-    authRepository.crearUsuario.mockResolvedValue(USUARIO);
-    authRepository.iniciarSesionConPassword.mockResolvedValue(SESION);
+  it('crea la cuenta inactiva, manda el enlace de activación y no inicia sesión', async () => {
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
 
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: USUARIO.email, password: PASSWORD_VALIDA });
+      .send({ email: 'nueva@mail.com', password: PASSWORD_VALIDA });
 
-    expect(res.status).toBe(201);
-    expect(res.body).toEqual({ data: { user: USUARIO_SESION } });
-    expect(authRepository.crearUsuario).toHaveBeenCalledWith(USUARIO.email, PASSWORD_VALIDA);
-    expect(cookiesDe(res)).toMatch(/access_token=access-de-prueba;.*HttpOnly/);
-    expect(cookiesDe(res)).toMatch(/refresh_token=refresh-de-prueba;.*HttpOnly/);
+    expect(res.status).toBe(202);
+    expect(authRepository.generarEnlace).toHaveBeenCalledWith(expect.anything(), {
+      email: 'nueva@mail.com',
+      password: PASSWORD_VALIDA,
+    });
+    expect(emailService.enviarActivacionCuenta).toHaveBeenCalledWith(
+      'nueva@mail.com',
+      expect.stringContaining(`/activar-cuenta#token=${TOKEN_ENLACE}`),
+    );
+    expect(cookiesDe(res)).toBe('');
   });
 
-  it('responde 409 si el mail ya está registrado', async () => {
-    authRepository.crearUsuario.mockRejectedValue(new ConflictError('Ese mail ya está registrado'));
+  it('no vuelve a mandar el enlace si se registra el mismo mail dentro del cooldown', async () => {
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+    const app = createApp();
+
+    await request(app)
+      .post('/api/auth/sign-up')
+      .send({ email: 'repetida@mail.com', password: PASSWORD_VALIDA });
+    const res = await request(app)
+      .post('/api/auth/sign-up')
+      .send({ email: 'Repetida@mail.com', password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(202);
+    expect(emailService.enviarActivacionCuenta).toHaveBeenCalledTimes(1);
+  });
+
+  it('responde 409 si el mail ya está registrado y activado', async () => {
+    authRepository.generarEnlace.mockRejectedValue(
+      new ConflictError('Ese mail ya está registrado. Iniciá sesión o usá otro mail.'),
+    );
 
     const res = await request(createApp())
       .post('/api/auth/sign-up')
-      .send({ email: USUARIO.email, password: PASSWORD_VALIDA });
+      .send({ email: 'activada@mail.com', password: PASSWORD_VALIDA });
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('CONFLICT');
+    expect(emailService.enviarActivacionCuenta).not.toHaveBeenCalled();
     expect(cookiesDe(res)).toBe('');
+  });
+
+  it('responde 502 si no se pudo mandar el mail', async () => {
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+    emailService.enviarActivacionCuenta.mockRejectedValue(
+      new ExternalServiceError('el servicio de mails', new Error('caído')),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await request(createApp())
+      .post('/api/auth/sign-up')
+      .send({ email: 'sin-mail@mail.com', password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('EXTERNAL_SERVICE');
   });
 
   it.each([
@@ -89,7 +127,7 @@ describe('POST /api/auth/sign-up', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION');
     expect(res.body.error.details[0].field).toBe('password');
-    expect(authRepository.crearUsuario).not.toHaveBeenCalled();
+    expect(authRepository.generarEnlace).not.toHaveBeenCalled();
   });
 
   it('rechaza con 400 un mail inválido', async () => {
@@ -137,6 +175,19 @@ describe('POST /api/auth/sign-in', () => {
     expect(res.status).toBe(401);
     expect(res.body.error.message).toBe('El mail o la contraseña no son correctos');
     expect(intentoLoginRepository.registrarFallido).toHaveBeenCalledWith(USUARIO.email, 5, 15);
+    expect(cookiesDe(res)).toBe('');
+  });
+
+  it('responde 403 si la cuenta no está activada, sin contarlo como intento fallido', async () => {
+    authRepository.iniciarSesionConPassword.mockRejectedValue(new InactiveAccountError());
+
+    const res = await request(createApp())
+      .post('/api/auth/sign-in')
+      .send({ email: USUARIO.email, password: PASSWORD_VALIDA });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('ACCOUNT_NOT_ACTIVATED');
+    expect(intentoLoginRepository.registrarFallido).not.toHaveBeenCalled();
     expect(cookiesDe(res)).toBe('');
   });
 
@@ -362,6 +413,45 @@ const TOKEN_ENLACE = 'token-del-enlace';
 function conSesion(usuario = USUARIO) {
   authRepository.obtenerUsuarioPorToken.mockResolvedValue(usuario);
 }
+
+describe('POST /api/auth/account-activation', () => {
+  it('activa la cuenta, revoca la sesión del enlace y no deja cookies', async () => {
+    authRepository.verificarEnlace.mockResolvedValue({
+      user: USUARIO,
+      appMetadata: {},
+      sesion: SESION,
+    });
+    authRepository.cerrarSesion.mockResolvedValue(true);
+
+    const res = await request(createApp())
+      .post('/api/auth/account-activation')
+      .send({ token: TOKEN_ENLACE });
+
+    expect(res.status).toBe(204);
+    expect(authRepository.verificarEnlace).toHaveBeenCalledWith(expect.anything(), TOKEN_ENLACE);
+    expect(authRepository.cerrarSesion).toHaveBeenCalledWith(SESION.accessToken);
+    expect(cookiesDe(res)).toBe('');
+  });
+
+  it('responde 400 INVALID_LINK si el enlace venció o ya se usó', async () => {
+    authRepository.verificarEnlace.mockResolvedValue(null);
+
+    const res = await request(createApp())
+      .post('/api/auth/account-activation')
+      .send({ token: TOKEN_ENLACE });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_LINK');
+  });
+
+  it('rechaza un pedido sin token', async () => {
+    const res = await request(createApp()).post('/api/auth/account-activation').send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION');
+    expect(authRepository.verificarEnlace).not.toHaveBeenCalled();
+  });
+});
 
 describe('POST /api/auth/password-recovery', () => {
   it('manda el enlace por mail si la cuenta existe', async () => {
@@ -860,7 +950,7 @@ describe('límites por IP de registro e inicio de sesión', () => {
 
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
-    expect(authRepository.crearUsuario).not.toHaveBeenCalled();
+    expect(authRepository.generarEnlace).not.toHaveBeenCalled();
     expect(authRepository.iniciarSesionConPassword).not.toHaveBeenCalled();
   });
 });

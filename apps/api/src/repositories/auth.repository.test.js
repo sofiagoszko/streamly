@@ -6,6 +6,7 @@ import { supabaseJwks } from '../config/jwt.config.js';
 import {
   ConflictError,
   ExternalServiceError,
+  InactiveAccountError,
   PasswordRejectedError,
   RateLimitError,
 } from '../errors/index.js';
@@ -58,6 +59,16 @@ describe('iniciarSesionConPassword', () => {
     );
 
     await expect(authRepository.iniciarSesionConPassword('a@mail.com', 'x')).resolves.toBeNull();
+  });
+
+  it('lanza InactiveAccountError si la cuenta no está activada', async () => {
+    authClient.signInWithPassword.mockResolvedValue(
+      fallo(new AuthApiError('Email not confirmed', 400, 'email_not_confirmed')),
+    );
+
+    await expect(authRepository.iniciarSesionConPassword('a@mail.com', 'x')).rejects.toBeInstanceOf(
+      InactiveAccountError,
+    );
   });
 
   it('lanza RateLimitError si Supabase limita las solicitudes', async () => {
@@ -155,7 +166,7 @@ describe('cerrarSesion', () => {
 });
 
 describe('generarEnlace', () => {
-  const { RECUPERACION, CAMBIO_MAIL } = authRepository.TIPO_ENLACE;
+  const { RECUPERACION, CAMBIO_MAIL, ACTIVACION } = authRepository.TIPO_ENLACE;
 
   it('devuelve el token sin mandar mails', async () => {
     supabaseAdmin.auth.admin.generateLink.mockResolvedValue({
@@ -195,6 +206,35 @@ describe('generarEnlace', () => {
       email: 'a@mail.com',
       newEmail: 'b@mail.com',
     });
+  });
+
+  it('crea la cuenta sin activar con la contraseña y devuelve el token de activación', async () => {
+    supabaseAdmin.auth.admin.generateLink.mockResolvedValue({
+      data: { properties: { hashed_token: 'hash' }, user: {} },
+      error: null,
+    });
+
+    await expect(
+      authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com', password: 'Segura#2026' }),
+    ).resolves.toBe('hash');
+    expect(supabaseAdmin.auth.admin.generateLink).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'a@mail.com',
+      password: 'Segura#2026',
+    });
+  });
+
+  it('lanza ConflictError con el mensaje del registro si la cuenta ya está activada', async () => {
+    supabaseAdmin.auth.admin.generateLink.mockResolvedValue(
+      fallo(new AuthApiError('Email exists', 422, 'email_exists')),
+    );
+
+    const error = await authRepository
+      .generarEnlace(ACTIVACION, { email: 'a@mail.com', password: 'Segura#2026' })
+      .catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.message).toBe('Ese mail ya está registrado. Iniciá sesión o usá otro mail.');
   });
 });
 

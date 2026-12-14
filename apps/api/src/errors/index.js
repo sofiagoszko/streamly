@@ -42,6 +42,14 @@ export class ForbiddenError extends AppError {
   }
 }
 
+export class InactiveAccountError extends AppError {
+  constructor(
+    message = 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail o registrate de nuevo para recibir otro.',
+  ) {
+    super(message, { status: 403, code: 'ACCOUNT_NOT_ACTIVATED' });
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = 'Recurso no encontrado') {
     super(message, { status: 404, code: 'NOT_FOUND' });

@@ -1,5 +1,6 @@
 import * as smtpIntegration from '../integrations/smtp.integration.js';
 import { LOGO_ATTACHMENT } from '../emails/layout.email.js';
+import { mailActivacionCuenta } from '../emails/activacionCuenta.email.js';
 import { mailRecuperacionPassword } from '../emails/recuperacionPassword.email.js';
 import { mailConfirmacionCambioMail } from '../emails/confirmacionCambioMail.email.js';
 import { mailAvisoCambioMail } from '../emails/avisoCambioMail.email.js';
@@ -11,6 +12,10 @@ export function estaConfigurado() {
 
 function enviar(destinatario, mail) {
   return smtpIntegration.sendEmail({ to: destinatario, ...mail, attachments: [LOGO_ATTACHMENT] });
+}
+
+export function enviarActivacionCuenta(email, enlace) {
+  return enviar(email, mailActivacionCuenta({ enlace }));
 }
 
 export function enviarRecuperacionPassword(email, enlace) {
