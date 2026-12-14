@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.0](https://github.com/sofiagoszko/streamly/compare/v1.3.1...v1.4.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **auth:** agrega la activación de cuenta por mail, manda los avisos por Gmail y corrige el restablecimiento de contraseña ([f55d89b](https://github.com/sofiagoszko/streamly/commit/f55d89b310e91328a69f7b82565345256c27a8b4))
+* **auth:** registra las cuentas inactivas y las activa con un enlace por mail ([867b3c2](https://github.com/sofiagoszko/streamly/commit/867b3c285136392737d8f4ecfba3eae48bd1900a))
+* **notificaciones:** manda los avisos de disponibilidad por Gmail SMTP y elimina Resend ([581a047](https://github.com/sofiagoszko/streamly/commit/581a047aa0b01a042b868809a12cd270e082bd6d))
+
+
+### Correcciones
+
+* **api:** espera en Vercel el trabajo que sigue después de responder ([d782de0](https://github.com/sofiagoszko/streamly/commit/d782de0dd90e0c1933a3e84fcce632e771abb2a9))
+* **auth:** permite reintentar el restablecimiento si Supabase rechaza la contraseña ([366c383](https://github.com/sofiagoszko/streamly/commit/366c3839a4581f3194d0b1e9b663c35c98968161))
+* **auth:** pide la contraseña al activar la cuenta, abre los enlaces al cargar y limita los mails del registro ([2907009](https://github.com/sofiagoszko/streamly/commit/2907009358973fb1a6f67b8c403f64a349cdc280))
+
 ## [1.3.1](https://github.com/sofiagoszko/streamly/compare/v1.3.0...v1.3.1) (2026-12-10)
 
 
