@@ -1,14 +1,14 @@
 import { setTimeout as esperar } from 'node:timers/promises';
 import { RUTAS_ENLACE_MAIL } from '@buscador/shared/constants';
 import { env } from '../config/env.config.js';
+import { SMTP_CONFIG } from '../config/mail.config.js';
 import { NOTIFICACIONES_CONFIG } from '../config/notificaciones.config.js';
-import { ExternalServiceError } from '../errors/index.js';
+import { ExternalServiceError, RateLimitError } from '../errors/index.js';
 import * as authRepository from '../repositories/auth.repository.js';
 import * as notificacionRepository from '../repositories/notificacion.repository.js';
 import * as watchlistRepository from '../repositories/watchlist.repository.js';
 import * as emailService from './email.service.js';
 
-const HTTP_DEMASIADAS_SOLICITUDES = 429;
 const LARGO_MAXIMO_ERROR = 1000;
 
 // La sincronización deja un aviso por plataforma; el usuario recibe un solo mail por título
@@ -49,6 +49,11 @@ function crearEnlaceDetalle({ tipo, tmdbId }) {
   return new URL(ruta, env.FRONTEND_URL).toString();
 }
 
+function dejarPendientes(resultado, cantidad, motivo) {
+  resultado.pendientes = cantidad;
+  resultado.errores.push(`${motivo}: quedan ${cantidad} mails pendientes.`);
+}
+
 function detalleError(error) {
   const mensaje = error.cause instanceof Error ? error.cause.message : error.message;
   return mensaje.slice(0, LARGO_MAXIMO_ERROR);
@@ -64,13 +69,17 @@ export async function enviarNotificaciones() {
     return resultado;
   }
 
-  if (!env.RESEND_API_KEY || !env.RESEND_FROM) {
-    throw new Error('Falta configurar RESEND_API_KEY o RESEND_FROM');
+  if (!emailService.estaConfigurado()) {
+    throw new Error(SMTP_CONFIG.MENSAJE_SIN_CONFIGURAR);
   }
 
   const grupos = agruparPorMail(notificaciones);
 
   for (const [indice, grupo] of grupos.entries()) {
+    if (resultado.enviados + resultado.fallidos >= NOTIFICACIONES_CONFIG.MAX_ENVIOS_POR_EJECUCION) {
+      dejarPendientes(resultado, grupos.length - indice, 'Tope de envíos por ejecución');
+      break;
+    }
     if (indice > 0) {
       await esperar(NOTIFICACIONES_CONFIG.ESPERA_ENTRE_ENVIOS_MS);
     }
@@ -93,23 +102,14 @@ export async function enviarNotificaciones() {
         titulo: grupo.titulo,
         plataformas: grupo.plataformas,
         enlace: crearEnlaceDetalle(grupo.titulo),
-        // Es la misma en cada intento: si Resend aceptó el mail pero la respuesta no llegó
-        // (timeout, corte de conexión), el reintento no lo vuelve a mandar.
-        idempotencyKey: `aviso-disponibilidad/${grupo.clave}`,
       });
     } catch (error) {
+      if (error instanceof RateLimitError) {
+        dejarPendientes(resultado, grupos.length - indice, 'Límite de envíos del servidor de mail');
+        break;
+      }
       if (!(error instanceof ExternalServiceError)) {
         throw error;
-      }
-
-      // Límite de envíos de Resend: los que faltan quedan para la próxima ejecución sin
-      // contar como intento.
-      if (error.cause?.status === HTTP_DEMASIADAS_SOLICITUDES) {
-        resultado.pendientes = grupos.length - indice;
-        resultado.errores.push(
-          `Límite de envíos de Resend: quedan ${resultado.pendientes} mails pendientes.`,
-        );
-        break;
       }
 
       const detalle = detalleError(error);

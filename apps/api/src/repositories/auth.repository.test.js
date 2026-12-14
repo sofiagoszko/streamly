@@ -3,7 +3,13 @@ import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js';
 import { base64url as codificar, errors } from 'jose';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
 import { supabaseJwks } from '../config/jwt.config.js';
-import { ConflictError, ExternalServiceError, RateLimitError } from '../errors/index.js';
+import {
+  ConflictError,
+  ExternalServiceError,
+  InactiveAccountError,
+  PasswordRejectedError,
+  RateLimitError,
+} from '../errors/index.js';
 import * as authRepository from './auth.repository.js';
 
 vi.mock('../config/supabase.config.js', () => {
@@ -14,7 +20,13 @@ vi.mock('../config/supabase.config.js', () => {
     supabaseAdmin: {
       auth: {
         getUser: vi.fn(),
-        admin: { signOut: vi.fn(), generateLink: vi.fn(), getUserById: vi.fn() },
+        admin: {
+          signOut: vi.fn(),
+          generateLink: vi.fn(),
+          getUserById: vi.fn(),
+          updateUserById: vi.fn(),
+          listUsers: vi.fn(),
+        },
       },
     },
     createAuthClient: () => authClient,
@@ -48,6 +60,16 @@ describe('iniciarSesionConPassword', () => {
     );
 
     await expect(authRepository.iniciarSesionConPassword('a@mail.com', 'x')).resolves.toBeNull();
+  });
+
+  it('lanza InactiveAccountError si la cuenta no está activada', async () => {
+    authClient.signInWithPassword.mockResolvedValue(
+      fallo(new AuthApiError('Email not confirmed', 400, 'email_not_confirmed')),
+    );
+
+    await expect(authRepository.iniciarSesionConPassword('a@mail.com', 'x')).rejects.toBeInstanceOf(
+      InactiveAccountError,
+    );
   });
 
   it('lanza RateLimitError si Supabase limita las solicitudes', async () => {
@@ -145,7 +167,7 @@ describe('cerrarSesion', () => {
 });
 
 describe('generarEnlace', () => {
-  const { RECUPERACION, CAMBIO_MAIL } = authRepository.TIPO_ENLACE;
+  const { RECUPERACION, CAMBIO_MAIL, ACTIVACION } = authRepository.TIPO_ENLACE;
 
   it('devuelve el token sin mandar mails', async () => {
     supabaseAdmin.auth.admin.generateLink.mockResolvedValue({
@@ -185,6 +207,78 @@ describe('generarEnlace', () => {
       email: 'a@mail.com',
       newEmail: 'b@mail.com',
     });
+  });
+
+  it('crea la cuenta sin activar y sin contraseña y devuelve el token de activación', async () => {
+    supabaseAdmin.auth.admin.generateLink.mockResolvedValue({
+      data: { properties: { hashed_token: 'hash' }, user: {} },
+      error: null,
+    });
+
+    await expect(authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com' })).resolves.toBe(
+      'hash',
+    );
+    expect(supabaseAdmin.auth.admin.generateLink).toHaveBeenCalledWith({
+      type: 'invite',
+      email: 'a@mail.com',
+    });
+  });
+
+  it('lanza ConflictError si la cuenta ya está activada', async () => {
+    supabaseAdmin.auth.admin.generateLink.mockResolvedValue(
+      fallo(new AuthApiError('Email exists', 422, 'email_exists')),
+    );
+
+    await expect(
+      authRepository.generarEnlace(ACTIVACION, { email: 'a@mail.com' }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+describe('listarUsuariosSinActivar', () => {
+  const CORTE = new Date('2026-12-07T00:00:00Z');
+  const usuario = (id, { creado, confirmado = null }) => ({
+    id,
+    created_at: creado,
+    email_confirmed_at: confirmado,
+  });
+
+  it('recorre todas las páginas y devuelve solo las cuentas sin activar anteriores al corte', async () => {
+    const primeraPagina = Array.from({ length: 1000 }, (_, i) =>
+      usuario(`activa-${i}`, {
+        creado: '2026-01-01T00:00:00Z',
+        confirmado: '2026-01-01T00:05:00Z',
+      }),
+    );
+    primeraPagina[0] = usuario('vieja', { creado: '2026-12-01T00:00:00Z' });
+    supabaseAdmin.auth.admin.listUsers
+      .mockResolvedValueOnce({ data: { users: primeraPagina }, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          users: [
+            usuario('reciente', { creado: '2026-12-10T00:00:00Z' }),
+            usuario('otra-vieja', { creado: '2026-11-01T00:00:00Z' }),
+          ],
+        },
+        error: null,
+      });
+
+    await expect(authRepository.listarUsuariosSinActivar(CORTE)).resolves.toEqual([
+      'vieja',
+      'otra-vieja',
+    ]);
+    expect(supabaseAdmin.auth.admin.listUsers).toHaveBeenNthCalledWith(2, {
+      page: 2,
+      perPage: 1000,
+    });
+  });
+
+  it('lanza ExternalServiceError si Supabase Auth falla', async () => {
+    supabaseAdmin.auth.admin.listUsers.mockResolvedValue(fallo(CAIDO));
+
+    await expect(authRepository.listarUsuariosSinActivar(CORTE)).rejects.toBeInstanceOf(
+      ExternalServiceError,
+    );
   });
 });
 
@@ -230,6 +324,32 @@ describe('verificarEnlace', () => {
 
     await expect(
       authRepository.verificarEnlace(authRepository.TIPO_ENLACE.CAMBIO_MAIL, 'hash'),
+    ).rejects.toBeInstanceOf(ExternalServiceError);
+  });
+});
+
+describe('actualizarUsuario', () => {
+  it.each([
+    ['same_password', 'Tu contraseña nueva tiene que ser distinta de la anterior.'],
+    ['weak_password', 'Esa contraseña no es segura. Probá con otra.'],
+  ])('lanza PasswordRejectedError si Supabase responde %s', async (codigo, mensaje) => {
+    supabaseAdmin.auth.admin.updateUserById.mockResolvedValue(
+      fallo(new AuthApiError('Rechazada', 422, codigo)),
+    );
+
+    const error = await authRepository
+      .actualizarUsuario('u1', { password: 'Nueva#2026' })
+      .catch((e) => e);
+
+    expect(error).toBeInstanceOf(PasswordRejectedError);
+    expect(error.message).toBe(mensaje);
+  });
+
+  it('lanza ExternalServiceError si Supabase Auth falla', async () => {
+    supabaseAdmin.auth.admin.updateUserById.mockResolvedValue(fallo(CAIDO));
+
+    await expect(
+      authRepository.actualizarUsuario('u1', { password: 'Nueva#2026' }),
     ).rejects.toBeInstanceOf(ExternalServiceError);
   });
 });

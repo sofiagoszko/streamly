@@ -2,7 +2,14 @@ import { jwtVerify } from 'jose';
 import { isAuthSessionMissingError } from '@supabase/supabase-js';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
 import { JWT_CONFIG, supabaseJwks } from '../config/jwt.config.js';
-import { ConflictError, ExternalServiceError, RateLimitError } from '../errors/index.js';
+import { TAMANO_PAGINA_USUARIOS } from '../config/cuenta.config.js';
+import {
+  ConflictError,
+  ExternalServiceError,
+  InactiveAccountError,
+  PasswordRejectedError,
+  RateLimitError,
+} from '../errors/index.js';
 
 /**
  * @typedef {object} UsuarioSesion
@@ -24,7 +31,12 @@ export const ALCANCE_SESION = Object.freeze({ LOCAL: 'local', GLOBAL: 'global' }
 
 export const TIPO_ENLACE = Object.freeze({
   RECUPERACION: Object.freeze({ generar: 'recovery', verificar: 'recovery' }),
-  CAMBIO_MAIL: Object.freeze({ generar: 'email_change_new', verificar: 'email_change' }),
+  CAMBIO_MAIL: Object.freeze({
+    generar: 'email_change_new',
+    verificar: 'email_change',
+    mensajeConflicto: 'No podés usar ese mail. Probá con otro.',
+  }),
+  ACTIVACION: Object.freeze({ generar: 'invite', verificar: 'invite' }),
 });
 
 /** @returns {Sesion} */
@@ -72,27 +84,6 @@ function errorDelServicio(error) {
 }
 
 /**
- * Crea el usuario con el mail ya confirmado (la HU no pide verificar el mail).
- * El perfil lo crea el trigger `al_crear_usuario` de la base.
- * @returns {Promise<UsuarioSesion>}
- */
-export async function crearUsuario(email, password) {
-  const { data, error } = await supabaseAdmin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-
-  if (error) {
-    if (error.code === 'email_exists') {
-      throw new ConflictError('Ese mail ya está registrado. Iniciá sesión o usá otro mail.');
-    }
-    throw errorDelServicio(error);
-  }
-  return toUsuario(data.user);
-}
-
-/**
  * @returns {Promise<Sesion | null>} null si el mail o la contraseña no coinciden
  */
 export async function iniciarSesionConPassword(email, password) {
@@ -102,14 +93,14 @@ export async function iniciarSesionConPassword(email, password) {
     if (error.code === 'invalid_credentials') {
       return null;
     }
+    if (error.code === 'email_not_confirmed') {
+      throw new InactiveAccountError();
+    }
     throw errorDelServicio(error);
   }
   return toSesion(data.session);
 }
 
-// Errores de jose que significan que el token no sirve (vencido, mal formado, firmado con
-// otra clave o emitido para otro proyecto). Cualquier otro (no se pudieron descargar las
-// claves públicas) es una falla del servicio: no debe borrar las cookies.
 const CODIGOS_TOKEN_INVALIDO = new Set([
   'ERR_JWT_EXPIRED',
   'ERR_JWT_INVALID',
@@ -174,6 +165,8 @@ export async function cerrarSesion(accessToken, alcance = ALCANCE_SESION.LOCAL) 
   return true;
 }
 
+const CODIGOS_MAIL_EN_USO = new Set(['email_exists', 'user_already_exists']);
+
 export async function generarEnlace(tipo, { email, nuevoEmail }) {
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
     type: tipo.generar,
@@ -185,8 +178,8 @@ export async function generarEnlace(tipo, { email, nuevoEmail }) {
     if (error.code === 'user_not_found') {
       return null;
     }
-    if (error.code === 'email_exists') {
-      throw new ConflictError('No podés usar ese mail. Probá con otro.');
+    if (CODIGOS_MAIL_EN_USO.has(error.code)) {
+      throw new ConflictError(tipo.mensajeConflicto);
     }
     throw errorDelServicio(error);
   }
@@ -225,6 +218,11 @@ export async function obtenerEmail(id) {
   return data.user.email ?? null;
 }
 
+const MENSAJES_PASSWORD_RECHAZADA = Object.freeze({
+  same_password: 'Tu contraseña nueva tiene que ser distinta de la anterior.',
+  weak_password: 'Esa contraseña no es segura. Probá con otra.',
+});
+
 export async function actualizarUsuario(id, { password, appMetadata }) {
   const { error } = await supabaseAdmin.auth.admin.updateUserById(id, {
     password,
@@ -232,7 +230,34 @@ export async function actualizarUsuario(id, { password, appMetadata }) {
   });
 
   if (error) {
+    const mensajePasswordRechazada = MENSAJES_PASSWORD_RECHAZADA[error.code];
+    if (mensajePasswordRechazada) {
+      throw new PasswordRejectedError(mensajePasswordRechazada);
+    }
     throw errorDelServicio(error);
+  }
+}
+
+/** @returns {Promise<string[]>} ids de las cuentas sin activar creadas antes de `creadasAntesDe` */
+export async function listarUsuariosSinActivar(creadasAntesDe) {
+  const ids = [];
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+      page,
+      perPage: TAMANO_PAGINA_USUARIOS,
+    });
+    if (error) {
+      throw errorDelServicio(error);
+    }
+
+    for (const user of data.users) {
+      if (!user.email_confirmed_at && new Date(user.created_at) < creadasAntesDe) {
+        ids.push(user.id);
+      }
+    }
+    if (data.users.length < TAMANO_PAGINA_USUARIOS) {
+      return ids;
+    }
   }
 }
 

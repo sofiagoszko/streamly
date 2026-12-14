@@ -4,8 +4,9 @@ import * as intentoLoginRepository from '../repositories/intentoLogin.repository
 import * as authService from './auth.service.js';
 import * as emailService from './email.service.js';
 import {
-  COOLDOWN_CAMBIO_MAIL,
-  COOLDOWN_RECUPERACION,
+  ANTIGUEDAD_CUENTA_SIN_ACTIVAR_MS,
+  COOLDOWN_ENVIO_MAIL,
+  MAX_MAILS_REGISTRO_POR_DIA,
   crearEnlace,
 } from '../config/cuenta.config.js';
 import {
@@ -14,19 +15,15 @@ import {
   RateLimitError,
   UnauthenticatedError,
 } from '../errors/index.js';
+import { createDailyBudget } from '../utils/dailyBudget.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 
 const { TIPO_ENLACE } = authRepository;
 
-const recuperacionesRecientes = createTtlCache({
-  ttlMs: COOLDOWN_RECUPERACION.TTL_MS,
-  maxEntries: COOLDOWN_RECUPERACION.MAX_ENTRADAS,
-});
-
-const cambiosMailRecientes = createTtlCache({
-  ttlMs: COOLDOWN_CAMBIO_MAIL.TTL_MS,
-  maxEntries: COOLDOWN_CAMBIO_MAIL.MAX_ENTRADAS,
-});
+const recuperacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
+const cambiosMailRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
+const activacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
+const presupuestoRegistro = createDailyBudget({ limit: MAX_MAILS_REGISTRO_POR_DIA });
 
 function logError(contexto, error) {
   console.error(contexto, {
@@ -34,6 +31,41 @@ function logError(contexto, error) {
     message: error?.message,
     causa: error?.cause?.code,
   });
+}
+
+export function registrarUsuario({ email }) {
+  return activacionesRecientes.getOrSet(email.toLowerCase(), () => enviarActivacion(email));
+}
+
+async function enviarActivacion(email) {
+  if (!presupuestoRegistro.tryConsume()) {
+    throw new RateLimitError(new Error('Se agotó el cupo diario de mails de registro'));
+  }
+
+  const token = await authRepository
+    .generarEnlace(TIPO_ENLACE.ACTIVACION, { email })
+    .catch((error) => {
+      if (error instanceof ConflictError) {
+        return null;
+      }
+      throw error;
+    });
+
+  if (token) {
+    await emailService.enviarActivacionCuenta(
+      email,
+      crearEnlace(RUTAS_ENLACE_MAIL.ACTIVAR_CUENTA, token),
+    );
+  } else {
+    await emailService.enviarAvisoCuentaExistente(
+      email,
+      crearEnlace(RUTAS_ENLACE_MAIL.INICIAR_SESION),
+    );
+  }
+}
+
+export function abrirEnlaceActivacion(datos) {
+  return abrirEnlace(TIPO_ENLACE.ACTIVACION, datos);
 }
 
 export function solicitarRecuperacion({ email }) {
@@ -52,14 +84,45 @@ async function enviarRecuperacion(email) {
   }
 }
 
-export async function restablecerPassword({ token, password }) {
-  const { user, sesion } = await verificarEnlace(TIPO_ENLACE.RECUPERACION, token);
+export function abrirEnlaceRecuperacion(datos) {
+  return abrirEnlace(TIPO_ENLACE.RECUPERACION, datos);
+}
+
+/**
+ * Gasta el token del enlace y devuelve su sesión, con la que después se elige la contraseña.
+ * Así un enlace ya usado se detecta al abrirlo y no al enviar el formulario.
+ */
+async function abrirEnlace(tipo, { token }) {
+  const { sesion } = await verificarEnlace(tipo, token);
+  if (!sesion) {
+    throw new InvalidLinkError();
+  }
+  return sesion;
+}
+
+/** Elige la contraseña con la sesión de un enlace de activación o de recuperación. */
+export async function establecerPasswordConEnlace(tokensEnlace, { password }) {
+  const { user, sesionRenovada } = await authService.obtenerSesion(tokensEnlace);
+  if (!user) {
+    throw new InvalidLinkError();
+  }
 
   await authRepository.actualizarUsuario(user.id, { password });
-  if (sesion) {
-    await authService.cerrarTodasLasSesiones(sesion);
+
+  await intentar('No se pudieron cerrar las sesiones tras elegir la contraseña', () =>
+    authService.cerrarTodasLasSesiones(sesionRenovada ?? tokensEnlace),
+  );
+  await intentar('No se pudieron limpiar los intentos de ingreso', () =>
+    intentoLoginRepository.limpiar(user.email),
+  );
+}
+
+async function intentar(contexto, accion) {
+  try {
+    await accion();
+  } catch (error) {
+    logError(contexto, error);
   }
-  await intentoLoginRepository.limpiar(user.email);
 }
 
 export async function cambiarPassword(usuario, { currentPassword, newPassword }, tokens) {
@@ -122,6 +185,23 @@ export async function eliminarCuenta(usuario, { password }, tokens) {
   await intentoLoginRepository.limpiar(usuario.email);
   await authService.cerrarTodasLasSesiones(tokens);
   await authRepository.eliminarUsuario(usuario.id);
+}
+
+export async function eliminarCuentasSinActivar(ahora = new Date()) {
+  const corte = new Date(ahora.getTime() - ANTIGUEDAD_CUENTA_SIN_ACTIVAR_MS);
+  const ids = await authRepository.listarUsuariosSinActivar(corte);
+  const resultado = { eliminadas: 0, errores: [] };
+
+  for (const id of ids) {
+    try {
+      await authRepository.eliminarUsuario(id);
+      resultado.eliminadas += 1;
+    } catch (error) {
+      logError('No se pudo eliminar una cuenta sin activar', error);
+      resultado.errores.push(`Cuenta ${id}: ${error.message}`);
+    }
+  }
+  return resultado;
 }
 
 async function verificarEnlace(tipo, token) {

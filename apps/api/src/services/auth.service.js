@@ -13,23 +13,6 @@ const CREDENCIALES_INVALIDAS = 'El mail o la contraseña no son correctos';
  */
 
 /**
- * E4HU2: registra al usuario y deja la sesión iniciada.
- * @returns {Promise<import('../repositories/auth.repository.js').Sesion>}
- */
-export async function registrarUsuario({ email, password }) {
-  await authRepository.crearUsuario(email, password);
-
-  const sesion = await authRepository.iniciarSesionConPassword(email, password);
-  if (!sesion) {
-    // No debería pasar: el usuario se acaba de crear con esa contraseña
-    throw new UnauthenticatedError(
-      'Tu cuenta se creó, pero no pudimos iniciar sesión. Probá ingresar.',
-    );
-  }
-  return sesion;
-}
-
-/**
  * E4HU2: inicia sesión con mail y contraseña.
  * @returns {Promise<import('../repositories/auth.repository.js').Sesion>}
  */

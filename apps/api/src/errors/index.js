@@ -42,6 +42,14 @@ export class ForbiddenError extends AppError {
   }
 }
 
+export class InactiveAccountError extends AppError {
+  constructor(
+    message = 'Tu cuenta todavía no está activada. Abrí el enlace que te mandamos por mail o registrate de nuevo con el mismo mail para recibir otro.',
+  ) {
+    super(message, { status: 401, code: 'ACCOUNT_NOT_ACTIVATED' });
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = 'Recurso no encontrado') {
     super(message, { status: 404, code: 'NOT_FOUND' });
@@ -60,6 +68,12 @@ export class InvalidLinkError extends AppError {
   }
 }
 
+export class PasswordRejectedError extends AppError {
+  constructor(message) {
+    super(message, { status: 400, code: 'PASSWORD_REJECTED' });
+  }
+}
+
 export class TooManyAttemptsError extends AppError {
   /** @param {Date} retryAt Desde cuándo se puede volver a intentar */
   constructor(retryAt) {
@@ -71,7 +85,6 @@ export class TooManyAttemptsError extends AppError {
   }
 }
 
-/** Un servicio externo (por ejemplo Supabase Auth) limitó las solicitudes. */
 export class RateLimitError extends AppError {
   constructor(cause) {
     super('Hay demasiadas solicitudes en este momento. Probá de nuevo en unos minutos.', {

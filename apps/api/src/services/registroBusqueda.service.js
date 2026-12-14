@@ -55,8 +55,8 @@ export async function registrarBusqueda({ filtros, usuarioId, ip }) {
 }
 
 // Para llamar después de responder: la búsqueda nunca se demora ni falla por el registro
-export function registrarBusquedaSinEsperar(datos) {
-  registrarBusqueda(datos).catch((error) =>
+export function registrarBusquedaSinFallar(datos) {
+  return registrarBusqueda(datos).catch((error) =>
     console.error('No se pudo registrar la búsqueda', error),
   );
 }

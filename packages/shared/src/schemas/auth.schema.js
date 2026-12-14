@@ -45,14 +45,10 @@ function conConfirmacion(schema, campo) {
     });
 }
 
-// Registro, cambio y recuperación de contraseña: se validan los criterios de seguridad
-export const signUpSchema = z.object({
-  email,
-  password: passwordSchema,
-});
+// La contraseña se elige al activar la cuenta, desde el enlace del mail
+export const signUpSchema = z.object({ email });
 
-// Formulario de registro: además pide confirmar la contraseña (solo en el front)
-export const signUpFormSchema = conConfirmacion(signUpSchema, 'password');
+export const signUpFormSchema = signUpSchema;
 
 // Inicio de sesión: solo se verifica que venga algo; la contraseña la valida Supabase
 export const signInSchema = z.object({
@@ -62,11 +58,12 @@ export const signInSchema = z.object({
 
 export const passwordRecoverySchema = z.object({ email });
 
-const passwordResetFieldsSchema = z.object({ password: passwordSchema });
+// El token del enlace se verifica al abrirlo; la contraseña se elige con la sesión que abre
+export const passwordResetSchema = z.object({ password: passwordSchema });
 
-export const passwordResetSchema = passwordResetFieldsSchema.extend({ token: linkToken });
+export const passwordResetFormSchema = conConfirmacion(passwordResetSchema, 'password');
 
-export const passwordResetFormSchema = conConfirmacion(passwordResetFieldsSchema, 'password');
+export const accountActivationSchema = passwordResetSchema;
 
 const passwordChangeFieldsSchema = z.object({
   currentPassword: z.string().min(1, 'Ingresá tu contraseña actual'),

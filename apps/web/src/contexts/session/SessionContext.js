@@ -7,7 +7,6 @@ export const SessionContext = createContext(null);
  * @returns {{
  *   user: User | null,
  *   loading: boolean,
- *   signUp: (credentials: { email: string, password: string }) => Promise<User>,
  *   signIn: (credentials: { email: string, password: string }) => Promise<User>,
  *   signOut: () => Promise<void>,
  *   reloadSession: () => Promise<void>,

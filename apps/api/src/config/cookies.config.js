@@ -1,3 +1,4 @@
+import { MINUTOS_VENCIMIENTO_ENLACE } from '@buscador/shared/constants';
 import { env } from './env.config.js';
 
 export const ACCESS_TOKEN_COOKIE = 'access_token';
@@ -34,4 +35,24 @@ export function setSessionCookies(res, session) {
 export function clearSessionCookies(res) {
   res.clearCookie(ACCESS_TOKEN_COOKIE, sessionCookieOptions);
   res.clearCookie(REFRESH_TOKEN_COOKIE, sessionCookieOptions);
+}
+
+// Sesión que abre un enlace de un mail (activar cuenta, restablecer contraseña). No inicia
+// sesión en la app: solo sirve para elegir la contraseña y dura lo mismo que el enlace.
+export const LINK_ACCESS_TOKEN_COOKIE = 'link_access_token';
+export const LINK_REFRESH_TOKEN_COOKIE = 'link_refresh_token';
+
+const linkCookieOptions = { ...sessionCookieOptions, sameSite: 'strict', path: '/api/auth' };
+
+/** @param {import('express').Response} res */
+export function setLinkSessionCookies(res, session) {
+  const opciones = { ...linkCookieOptions, maxAge: MINUTOS_VENCIMIENTO_ENLACE * 60_000 };
+  res.cookie(LINK_ACCESS_TOKEN_COOKIE, session.accessToken, opciones);
+  res.cookie(LINK_REFRESH_TOKEN_COOKIE, session.refreshToken, opciones);
+}
+
+/** @param {import('express').Response} res */
+export function clearLinkSessionCookies(res) {
+  res.clearCookie(LINK_ACCESS_TOKEN_COOKIE, linkCookieOptions);
+  res.clearCookie(LINK_REFRESH_TOKEN_COOKIE, linkCookieOptions);
 }

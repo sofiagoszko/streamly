@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const cronMock = vi.hoisted(() => ({ schedule: vi.fn() }));
 const syncAvailabilityMock = vi.hoisted(() => vi.fn());
 const sendNotificationsMock = vi.hoisted(() => vi.fn());
+const deleteInactiveAccountsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('node-cron', () => ({ default: cronMock }));
+vi.mock('./deleteInactiveAccounts.job.js', () => ({
+  deleteInactiveAccounts: deleteInactiveAccountsMock,
+}));
 vi.mock('./syncAvailability.job.js', () => ({ syncAvailability: syncAvailabilityMock }));
 vi.mock('./sendNotifications.job.js', () => ({ sendNotifications: sendNotificationsMock }));
 
@@ -23,13 +27,18 @@ beforeEach(() => {
 });
 
 describe('jobs/index', () => {
-  it('registra la sincronización diaria y el envío de avisos una sola vez', () => {
+  it('registra la sincronización, el envío de avisos y la limpieza de cuentas una sola vez', () => {
     cron.schedule.mockImplementation((expresion, tarea, { name }) => ({ name }));
 
     const tasks = registerJobs();
 
     expect(registerJobs()).toBe(tasks);
-    expect(cron.schedule).toHaveBeenCalledTimes(2);
+    expect(cron.schedule).toHaveBeenCalledTimes(3);
+    expect(cron.schedule).toHaveBeenCalledWith(
+      JOBS_CONFIG.DELETE_INACTIVE_ACCOUNTS_SCHEDULE,
+      expect.any(Function),
+      { name: 'deleteInactiveAccounts', ...OPCIONES },
+    );
     expect(cron.schedule).toHaveBeenCalledWith(
       JOBS_CONFIG.SYNC_AVAILABILITY_SCHEDULE,
       expect.any(Function),
@@ -53,6 +62,15 @@ describe('jobs/index', () => {
     await expect(runJob('sendNotifications')).resolves.toEqual({ enviados: 2, errores: [] });
     expect(syncAvailabilityMock).toHaveBeenCalledOnce();
     expect(sendNotificationsMock).toHaveBeenCalledOnce();
+  });
+
+  it('ejecuta manualmente la limpieza de cuentas sin activar', async () => {
+    deleteInactiveAccountsMock.mockResolvedValue({ eliminadas: 1, errores: [] });
+
+    await expect(runJob('deleteInactiveAccounts')).resolves.toEqual({
+      eliminadas: 1,
+      errores: [],
+    });
   });
 
   it('rechaza nombres de job desconocidos', async () => {

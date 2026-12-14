@@ -8,9 +8,9 @@ import { Button } from '../../components/ui/Button.jsx';
 import { ButtonLink } from '../../components/ui/ButtonLink.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
 import { FormError } from '../../components/ui/FormError.jsx';
-import { MailIcon } from '../../components/ui/icons.jsx';
 import { RUTAS } from '../../app/rutas.js';
 import { TarjetaAuth } from './TarjetaAuth.jsx';
+import { TarjetaMailEnviado } from './TarjetaMailEnviado.jsx';
 import { solicitarRecuperacion } from './auth.api.js';
 
 export function PaginaRecuperarPassword() {
@@ -30,10 +30,7 @@ export function PaginaRecuperarPassword() {
 
   if (enviado) {
     return (
-      <TarjetaAuth
-        role="status"
-        icono={MailIcon}
-        titulo="Revisá tu mail"
+      <TarjetaMailEnviado
         descripcion={`Si hay una cuenta con ese mail, te enviamos un enlace para elegir una contraseña nueva. El enlace vence a los ${MINUTOS_VENCIMIENTO_ENLACE} minutos.`}
         pie={
           <>
@@ -45,7 +42,7 @@ export function PaginaRecuperarPassword() {
         }
       >
         <ButtonLink to={RUTAS.INICIAR_SESION}>Volver a iniciar sesión</ButtonLink>
-      </TarjetaAuth>
+      </TarjetaMailEnviado>
     );
   }
 

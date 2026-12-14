@@ -21,7 +21,6 @@ function renderLayout({ user = null } = {}) {
         value={{
           user,
           loading: false,
-          signUp: async () => {},
           signIn: async () => {},
           signOut: async () => {},
           reloadSession: async () => {},

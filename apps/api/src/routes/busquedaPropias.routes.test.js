@@ -7,6 +7,7 @@ import * as usuarioPlataformaRepository from '../repositories/usuarioPlataforma.
 import * as tmdbIntegration from '../integrations/tmdb.integration.js';
 import * as busquedaService from '../services/busqueda.service.js';
 import * as regionService from '../services/region.service.js';
+import { waitUntil } from '@vercel/functions';
 import { TMDB_CONFIG } from '../config/tmdb.config.js';
 import { ExternalServiceError } from '../errors/index.js';
 import { NETFLIX, USUARIO } from '../test/fixtures.js';
@@ -19,6 +20,7 @@ vi.mock('../integrations/tmdb.integration.js', () => ({
   obtenerOfertas: vi.fn(),
 }));
 vi.mock('../services/busqueda.service.js', () => ({ buscarTitulos: vi.fn() }));
+vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
 
 const COOKIE_SESION = 'access_token=access-de-prueba';
 const EN_NETFLIX = {
@@ -290,6 +292,13 @@ describe('registro de búsquedas en plataformas propias', () => {
       usuarioId: USUARIO.id,
       ip: expect.any(String),
     });
+  });
+
+  it('le pide a la plataforma que espere el registro después de responder', async () => {
+    const res = await buscarConSesion({ q: 'Amelie' });
+
+    expect(res.status).toBe(200);
+    expect(waitUntil).toHaveBeenCalledWith(expect.any(Promise));
   });
 
   it('no registra el pedido sin texto ni filtros', async () => {
