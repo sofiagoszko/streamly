@@ -1,5 +1,6 @@
 import { clearSessionCookies, setSessionCookies } from '../config/cookies.config.js';
 import * as cuentaService from '../services/cuenta.service.js';
+import { runInBackground } from '../utils/runInBackground.js';
 
 export async function registrar(req, res) {
   await cuentaService.registrarUsuario(req.validated.body);
@@ -12,7 +13,7 @@ export async function activarCuenta(req, res) {
 }
 
 export function solicitarRecuperacion(req, res) {
-  cuentaService.solicitarRecuperacion(req.validated.body);
+  runInBackground(cuentaService.solicitarRecuperacion(req.validated.body));
   res.status(202).end();
 }
 

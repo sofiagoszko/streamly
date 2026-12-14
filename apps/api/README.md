@@ -52,5 +52,10 @@ también se puede lanzar a mano desde la pestaña Actions. Corre solo si la vari
 `STREAMING_AVAILABILITY_API_KEY`, `SMTP_USER` y `SMTP_PASSWORD`, y de las variables
 `FRONTEND_URL`, `MAIL_FROM`, `DEFAULT_REGION` y, si no se usa Gmail, `SMTP_HOST` y `SMTP_PORT`.
 
+Vercel puede congelar la función apenas responde. Lo que sigue después de responder (el mail de
+recuperación de contraseña y el registro de búsquedas) se lanza con `runInBackground` de
+`utils/runInBackground.js`, que usa `waitUntil` de `@vercel/functions` para que la función
+espere a que termine. Fuera de Vercel no hace nada distinto.
+
 El cupo diario de MDBList, los cachés y el límite de solicitudes por IP viven en la memoria de
 cada instancia de la función, así que se reinician cuando Vercel la recicla.

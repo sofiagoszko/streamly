@@ -12,6 +12,7 @@
   "dependencies": {
     "@buscador/shared": "*",
     "@supabase/supabase-js": "^2.117.2",
+    "@vercel/functions": "^4.0.0",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
     "helmet": "^8.3.0",

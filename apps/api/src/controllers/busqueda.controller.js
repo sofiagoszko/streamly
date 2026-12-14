@@ -1,16 +1,19 @@
 import * as busquedaService from '../services/busqueda.service.js';
 import * as registroBusquedaService from '../services/registroBusqueda.service.js';
+import { runInBackground } from '../utils/runInBackground.js';
 
 export async function buscar(req, res) {
   const filtros = req.validated.query;
   const data = await busquedaService.buscarTitulos(filtros);
   res.json({ data });
 
-  registroBusquedaService.registrarBusquedaSinEsperar({
-    filtros,
-    usuarioId: req.user?.id ?? null,
-    ip: req.ip,
-  });
+  runInBackground(
+    registroBusquedaService.registrarBusquedaSinEsperar({
+      filtros,
+      usuarioId: req.user?.id ?? null,
+      ip: req.ip,
+    }),
+  );
 }
 
 export async function listarGeneros(_req, res) {

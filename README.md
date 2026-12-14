@@ -57,9 +57,10 @@ Un buscador unificado que permite encontrar cualquier película o serie y saber,
 | ----------------- |
 | Sofia Lara Goszko |
 | Silvia Romero     |
-| Pablo Rella       |
 | Joaquin Montes    |
 | Pedro Fiuza       |
+
+> Continuado por Sofia
 
 ## Puesta en marcha
 
