@@ -35,6 +35,18 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('con tamaño de ícono en celular ignora fullWidth para no pisar su ancho', () => {
+    render(
+      <Button size="pillIconOnMobile" fullWidth={false} aria-label="Buscar">
+        B
+      </Button>,
+    );
+
+    const boton = screen.getByRole('button', { name: 'Buscar' });
+    expect(boton).toHaveClass('size-11');
+    expect(boton).not.toHaveClass('w-auto');
+  });
+
   it('deshabilitado sin cargar conserva su texto y no avisa el clic', async () => {
     const onClick = vi.fn();
     const user = userEvent.setup();

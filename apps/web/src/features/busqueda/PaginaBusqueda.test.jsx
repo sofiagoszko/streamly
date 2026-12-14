@@ -109,7 +109,7 @@ describe('PaginaBusqueda', () => {
     expect(screen.queryByText(/Datos de títulos provistos por/)).not.toBeInTheDocument();
   });
 
-  it('despliega el panel de filtros y muestra cuántos filtros hay activos', () => {
+  it('despliega el panel de filtros y muestra los filtros activos abierto o cerrado', () => {
     render(<PaginaBusqueda />, { initialEntries: ['/?q=Dune&tipo=serie&anio=2021&pagina=1'] });
 
     const botonFiltros = screen.getByRole('button', { name: /^Filtros/ });
@@ -122,8 +122,9 @@ describe('PaginaBusqueda', () => {
 
     expect(botonFiltros).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByLabelText('Año')).toBeVisible();
-    expect(screen.queryByRole('group', { name: 'Filtros activos' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Filtros activos' })).toHaveTextContent('Series');
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Limpiar' })).not.toBeInTheDocument();
 
     fireEvent.click(botonFiltros);
 
@@ -131,12 +132,12 @@ describe('PaginaBusqueda', () => {
     expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(1);
   });
 
-  it('limpia los filtros desde el pie del panel y conserva el título', async () => {
+  it('limpia los filtros con el panel abierto y conserva el título', async () => {
     render(<PaginaBusqueda />, { initialEntries: ['/?q=Dune&tipo=serie&anio=2021&pagina=1'] });
     await screen.findByRole('heading', { level: 2, name: 'Resultados para “Dune”' });
 
     abrirFiltros();
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
 
     await waitFor(() => {
       const [url] = fetch.mock.calls.at(-1);
@@ -304,7 +305,9 @@ describe('PaginaBusqueda', () => {
       { initialEntries: ['/?q=Dune&persona=6193&personaNombre=Nombre%20falso&pagina=1'] },
     );
 
-    expect(await screen.findByText('Actor / director: Leonardo DiCaprio')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Quitar Leonardo DiCaprio' }),
+    ).toBeInTheDocument();
     abrirFiltros();
     expect(screen.getByRole('combobox', { name: 'Actor / director' })).toHaveValue('');
     await waitFor(() => {
@@ -1039,7 +1042,7 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
       expect(solicitud?.searchParams.get('genero')).toBe('drama');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Título')).toHaveValue('Dune');
@@ -1147,7 +1150,7 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
       screen.getByRole('heading', { level: 2, name: 'Resultados con los filtros seleccionados' }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Género')).toHaveValue('');
@@ -1226,6 +1229,9 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
       expect(ultima.searchParams.has('personaNombre')).toBe(false);
     });
     expect(screen.getByRole('combobox', { name: 'Actor / director' })).toHaveValue('');
+    expect(screen.getByRole('group', { name: 'Filtros activos' })).toHaveTextContent(
+      'Christopher Nolan',
+    );
     const personasConsultadas = fetchMock.mock.calls
       .map(([url]) => new URL(url.toString()))
       .filter((url) => url.pathname === '/api/busqueda/personas');
@@ -1236,15 +1242,15 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
     const filtrosActivos = screen.getByRole('group', { name: 'Filtros activos' });
     expect(filtrosActivos).toHaveTextContent('Películas');
     expect(filtrosActivos).toHaveTextContent('2021');
-    expect(filtrosActivos).toHaveTextContent('Género: Drama');
-    expect(filtrosActivos).toHaveTextContent('Actor / director: Christopher Nolan');
+    expect(filtrosActivos).toHaveTextContent('Drama');
+    expect(filtrosActivos).toHaveTextContent('Christopher Nolan');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar Género: Drama' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Drama' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Género')).toHaveValue('');
       expect(screen.getByRole('group', { name: 'Filtros activos' })).toHaveTextContent(
-        'Actor / director: Christopher Nolan',
+        'Christopher Nolan',
       );
       const solicitudes = fetchMock.mock.calls.filter(
         ([url]) => new URL(url.toString()).pathname === '/api/busqueda',
@@ -1254,9 +1260,7 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
       expect(ultima.searchParams.get('persona')).toBe('525');
     });
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Quitar Actor / director: Christopher Nolan' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Christopher Nolan' }));
 
     await waitFor(() => {
       const solicitudes = fetchMock.mock.calls.filter(

@@ -17,8 +17,8 @@ describe('listarFiltrosActivos', () => {
     expect(listarFiltrosActivos(filtros, [{ id: 18, nombre: 'Drama' }])).toEqual([
       { clave: 'tipo', etiqueta: 'Series' },
       { clave: 'anio', etiqueta: '2021' },
-      { clave: 'genero', etiqueta: 'Género: Drama' },
-      { clave: 'persona', etiqueta: 'Actor / director: Leonardo DiCaprio', esPersona: true },
+      { clave: 'genero', etiqueta: 'Drama' },
+      { clave: 'persona', etiqueta: 'Leonardo DiCaprio', esPersona: true },
     ]);
   });
 
@@ -26,7 +26,7 @@ describe('listarFiltrosActivos', () => {
     const filtros = { ...FILTROS_INICIALES, persona: '525' };
 
     expect(listarFiltrosActivos(filtros)).toEqual([
-      { clave: 'persona', etiqueta: 'Actor / director: Persona 525', esPersona: true },
+      { clave: 'persona', etiqueta: 'Persona 525', esPersona: true },
     ]);
   });
 
@@ -39,6 +39,6 @@ describe('listarFiltrosActivos', () => {
   it('usa el id del género si todavía no se cargaron los nombres', () => {
     const filtros = { ...FILTROS_INICIALES, genero: '18' };
 
-    expect(listarFiltrosActivos(filtros)).toEqual([{ clave: 'genero', etiqueta: 'Género: 18' }]);
+    expect(listarFiltrosActivos(filtros)).toEqual([{ clave: 'genero', etiqueta: 'Género 18' }]);
   });
 });

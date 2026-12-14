@@ -96,11 +96,10 @@ export function FormularioBusqueda({
           onCambiarPersona={onCambiarPersona}
           onCambiarNombrePersona={onCambiarNombrePersona}
           onErrorPersona={abrirFiltros}
-          onLimpiar={onLimpiarFiltros}
         />
       </CajaBusqueda>
       <FormError>{errorGeneral}</FormError>
-      {hayFiltrosParaLimpiar && !filtrosAbiertos && (
+      {hayFiltrosParaLimpiar && (
         <FiltrosActivos
           filtros={filtrosActivos}
           onQuitar={quitarFiltro}

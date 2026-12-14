@@ -1,4 +1,4 @@
-import { ETIQUETA_FILTRO_PERSONA, ETIQUETAS_TIPO_TITULO } from './busqueda.constants.js';
+import { ETIQUETAS_TIPO_TITULO } from './busqueda.constants.js';
 
 export function listarFiltrosActivos(filtros, generos = []) {
   const activos = [];
@@ -11,12 +11,12 @@ export function listarFiltrosActivos(filtros, generos = []) {
   }
   if (filtros.genero) {
     const genero = generos.find(({ id }) => String(id) === String(filtros.genero));
-    activos.push({ clave: 'genero', etiqueta: `Género: ${genero?.nombre ?? filtros.genero}` });
+    activos.push({ clave: 'genero', etiqueta: genero?.nombre ?? `Género ${filtros.genero}` });
   }
   if (filtros.persona) {
     activos.push({
       clave: 'persona',
-      etiqueta: `${ETIQUETA_FILTRO_PERSONA}: ${filtros.personaNombre || `Persona ${filtros.persona}`}`,
+      etiqueta: filtros.personaNombre || `Persona ${filtros.persona}`,
       esPersona: true,
     });
   }
