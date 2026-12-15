@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/sofiagoszko/streamly/compare/v1.4.2...v1.5.0) (2026-12-15)
+
+
+### Funcionalidades
+
+* **auth:** envía la IP del usuario a Supabase Auth para que cada uno tenga su propio límite ([ab5219e](https://github.com/sofiagoszko/streamly/commit/ab5219e1c79d6f9490e3875cc2d0440f1cf58898))
+* **auth:** envía la IP del usuario a Supabase Auth para que cada uno… ([a83a442](https://github.com/sofiagoszko/streamly/commit/a83a442b458fb52e19c619d85c0bbb0ac098bfc7))
+
 ## [1.4.2](https://github.com/sofiagoszko/streamly/compare/v1.4.1...v1.4.2) (2026-12-15)
 
 
