@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/sofiagoszko/streamly/compare/v1.4.0...v1.4.1) (2026-12-15)
+
+
+### Correcciones
+
+* **busqueda:** corrige los botones de la barra en celular y muestra los filtros activos con el panel abierto ([c716885](https://github.com/sofiagoszko/streamly/commit/c716885f14af75fcbb92b390115f313ffe2af481))
+* **busqueda:** oculta los filtros activos vacíos con el panel abierto y nombra la categoría al quitar un filtro ([29df06c](https://github.com/sofiagoszko/streamly/commit/29df06cb99114d20cded88df33224e579fdf0ab0))
+
 ## [1.4.0](https://github.com/sofiagoszko/streamly/compare/v1.3.1...v1.4.0) (2026-12-14)
 
 
