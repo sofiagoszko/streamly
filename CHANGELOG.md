@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.2](https://github.com/sofiagoszko/streamly/compare/v1.4.1...v1.4.2) (2026-12-15)
+
+
+### Correcciones
+
+* **api:** refuerza la sesión, los enlaces de la cuenta y el manejo de errores ([22dd251](https://github.com/sofiagoszko/streamly/commit/22dd251b14b7b186de7aa712a7841b2173e5026c))
+* evita mails en los logs, limita consultas por IP y ajusta los workflows ([4540731](https://github.com/sofiagoszko/streamly/commit/45407311ce14dfb3f845f43a0ad76e5eb02c8171))
+* refuerza la seguridad de la API, la web y los workflows ([fd5ac4c](https://github.com/sofiagoszko/streamly/commit/fd5ac4cecd0e6b4cda329cfb7978d5778f0f1517))
+* **web:** agrega la CSP y las cabeceras de seguridad ([c3fb49e](https://github.com/sofiagoszko/streamly/commit/c3fb49e83a0425ededa60dc12e2488aa5f5465eb))
+
 ## [1.4.1](https://github.com/sofiagoszko/streamly/compare/v1.4.0...v1.4.1) (2026-12-15)
 
 
