@@ -16,6 +16,13 @@ export const DEBOUNCE_BUSQUEDA_PERSONAS_MS = 250;
 
 export const ETIQUETA_FILTRO_PERSONA = 'Actor / director';
 
+export const ETIQUETAS_FILTRO = Object.freeze({
+  tipo: 'Tipo',
+  anio: 'Año',
+  genero: 'Género',
+  persona: ETIQUETA_FILTRO_PERSONA,
+});
+
 export const PLACEHOLDER_FILTRO_PERSONA = 'Buscar actor o director…';
 
 export const CARDS_CARGANDO = 10;

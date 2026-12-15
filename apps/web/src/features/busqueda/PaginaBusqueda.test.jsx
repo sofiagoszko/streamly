@@ -132,6 +132,21 @@ describe('PaginaBusqueda', () => {
     expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(1);
   });
 
+  it('no muestra filtros activos vacíos mientras se escribe una persona con el panel abierto', () => {
+    render(<PaginaBusqueda />);
+
+    abrirFiltros();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Actor / director' }), {
+      target: { value: 'Nol' },
+    });
+
+    expect(screen.queryByRole('group', { name: 'Filtros activos' })).not.toBeInTheDocument();
+
+    abrirFiltros();
+
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible();
+  });
+
   it('limpia los filtros con el panel abierto y conserva el título', async () => {
     render(<PaginaBusqueda />, { initialEntries: ['/?q=Dune&tipo=serie&anio=2021&pagina=1'] });
     await screen.findByRole('heading', { level: 2, name: 'Resultados para “Dune”' });
@@ -207,7 +222,7 @@ describe('PaginaBusqueda', () => {
     await screen.findByText(`El año debe ser mayor o igual a ${ANIO_MINIMO}`);
 
     alternarFiltros();
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar 1800' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Año: 1800' }));
 
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     const [url] = fetch.mock.calls[1];
@@ -306,7 +321,7 @@ describe('PaginaBusqueda', () => {
     );
 
     expect(
-      await screen.findByRole('button', { name: 'Quitar Leonardo DiCaprio' }),
+      await screen.findByRole('button', { name: 'Quitar Actor / director: Leonardo DiCaprio' }),
     ).toBeInTheDocument();
     abrirFiltros();
     expect(screen.getByRole('combobox', { name: 'Actor / director' })).toHaveValue('');
@@ -1245,7 +1260,7 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
     expect(filtrosActivos).toHaveTextContent('Drama');
     expect(filtrosActivos).toHaveTextContent('Christopher Nolan');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar Drama' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Género: Drama' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Género')).toHaveValue('');
@@ -1260,7 +1275,9 @@ describe('PaginaBusqueda: filtros de género y actor / director', () => {
       expect(ultima.searchParams.get('persona')).toBe('525');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar Christopher Nolan' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Quitar Actor / director: Christopher Nolan' }),
+    );
 
     await waitFor(() => {
       const solicitudes = fetchMock.mock.calls.filter(
