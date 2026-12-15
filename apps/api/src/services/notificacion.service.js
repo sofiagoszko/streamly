@@ -7,6 +7,7 @@ import { ExternalServiceError, RateLimitError } from '../errors/index.js';
 import * as authRepository from '../repositories/auth.repository.js';
 import * as notificacionRepository from '../repositories/notificacion.repository.js';
 import * as watchlistRepository from '../repositories/watchlist.repository.js';
+import { describeError } from '../utils/describeError.js';
 import * as emailService from './email.service.js';
 
 const LARGO_MAXIMO_ERROR = 1000;
@@ -121,7 +122,7 @@ export async function enviarNotificaciones() {
       resultado.errores.push(`Aviso ${grupo.ids.join(', ')}: ${detalle}`);
       console.warn('Falló el envío de un aviso de disponibilidad', {
         notificaciones: grupo.ids,
-        error: detalle,
+        error: describeError(error),
       });
       continue;
     }

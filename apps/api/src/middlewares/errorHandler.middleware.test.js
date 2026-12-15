@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DatabaseError, NotFoundError } from '../errors/index.js';
+import {
+  DatabaseError,
+  ExternalServiceError,
+  ForbiddenError,
+  NotFoundError,
+} from '../errors/index.js';
 import { errorHandler, notFoundHandler } from './errorHandler.middleware.js';
 
 function crearRes() {
   const res = {};
   res.status = vi.fn(() => res);
   res.json = vi.fn(() => res);
+  res.set = vi.fn(() => res);
   return res;
 }
 
@@ -37,6 +43,18 @@ describe('errorHandler', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('no registra el mail del destinatario cuando falla el envío de un mail', () => {
+    const causa = Object.assign(new Error('550 5.1.1 <ana@mail.com>'), {
+      rejected: ['ana@mail.com'],
+    });
+
+    errorHandler(new ExternalServiceError('el servicio de mails', causa), {}, crearRes(), vi.fn());
+
+    const registro = JSON.stringify(console.error.mock.calls);
+    expect(registro).toContain('550 5.1.1');
+    expect(registro).not.toContain('ana@mail.com');
+  });
+
   it('responde 400 INVALID_JSON si el body no es JSON válido', () => {
     const res = crearRes();
 
@@ -44,6 +62,36 @@ describe('errorHandler', () => {
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json.mock.calls[0][0].error.code).toBe('INVALID_JSON');
+  });
+
+  it('registra como evento de seguridad un acceso sin permiso', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const req = {
+      method: 'GET',
+      originalUrl: '/api/admin/usuarios?mail=ana@mail.com',
+      user: { id: 'u1', email: 'ana@mail.com' },
+      get: () => 'req-1',
+    };
+
+    errorHandler(new ForbiddenError(), req, crearRes(), vi.fn());
+
+    expect(JSON.parse(console.warn.mock.calls[0][0])).toEqual({
+      type: 'security',
+      event: 'FORBIDDEN',
+      method: 'GET',
+      path: '/api/admin/usuarios',
+      userId: 'u1',
+      requestId: 'req-1',
+    });
+  });
+
+  it('no trata como error del request un 4xx de una librería', () => {
+    const res = crearRes();
+
+    errorHandler(Object.assign(new Error('interno'), { status: 422 }), {}, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(console.error).toHaveBeenCalled();
   });
 
   it('responde 500 INTERNAL ante un error desconocido', () => {

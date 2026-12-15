@@ -1,5 +1,6 @@
 import {
   LINK_ACCESS_TOKEN_COOKIE,
+  LINK_PROOF_COOKIE,
   LINK_REFRESH_TOKEN_COOKIE,
   clearLinkSessionCookies,
   clearSessionCookies,
@@ -8,16 +9,22 @@ import {
 } from '../config/cookies.config.js';
 import * as cuentaService from '../services/cuenta.service.js';
 import { runInBackground } from '../utils/runInBackground.js';
+import { SECURITY_EVENT, logSecurityEvent } from '../utils/securityLog.js';
 
 function tokensEnlace(req) {
   return {
     accessToken: req.cookies?.[LINK_ACCESS_TOKEN_COOKIE],
     refreshToken: req.cookies?.[LINK_REFRESH_TOKEN_COOKIE],
+    proof: req.cookies?.[LINK_PROOF_COOKIE],
   };
 }
 
 async function establecerPassword(req, res) {
-  await cuentaService.establecerPasswordConEnlace(tokensEnlace(req), req.validated.body);
+  const user = await cuentaService.establecerPasswordConEnlace(
+    tokensEnlace(req),
+    req.validated.body,
+  );
+  logSecurityEvent(SECURITY_EVENT.PASSWORD_SET_BY_LINK, req, user.id);
   clearLinkSessionCookies(res);
 }
 
@@ -58,17 +65,20 @@ export async function cambiarPassword(req, res) {
     req.validated.body,
     req.sessionTokens,
   );
+  logSecurityEvent(SECURITY_EVENT.PASSWORD_CHANGED, req);
   setSessionCookies(res, sesion);
   res.status(204).end();
 }
 
 export async function solicitarCambioMail(req, res) {
   await cuentaService.solicitarCambioMail(req.user, req.validated.body);
+  logSecurityEvent(SECURITY_EVENT.EMAIL_CHANGE_REQUESTED, req);
   res.status(202).end();
 }
 
 export async function confirmarCambioMail(req, res) {
   const { user, sesion } = await cuentaService.confirmarCambioMail(req.validated.body, req.user);
+  logSecurityEvent(SECURITY_EVENT.EMAIL_CHANGED, req, user.id);
   if (sesion) {
     setSessionCookies(res, sesion);
   }
@@ -77,6 +87,7 @@ export async function confirmarCambioMail(req, res) {
 
 export async function eliminarCuenta(req, res) {
   await cuentaService.eliminarCuenta(req.user, req.validated.body, req.sessionTokens);
+  logSecurityEvent(SECURITY_EVENT.ACCOUNT_DELETED, req);
   clearSessionCookies(res);
   res.status(204).end();
 }

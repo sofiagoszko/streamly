@@ -15,7 +15,7 @@ function isTrustedProxyAddress(value) {
   return /^[1-9]\d*$/.test(prefix) && Number(prefix) <= maxPrefix;
 }
 
-export const envSchema = z.object({
+const envFieldsSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   SUPABASE_URL: z.url(),
@@ -49,6 +49,14 @@ export const envSchema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().optional(),
 });
+
+export const envSchema = envFieldsSchema.refine(
+  ({ NODE_ENV, FRONTEND_URL }) => NODE_ENV !== 'production' || FRONTEND_URL.startsWith('https://'),
+  {
+    message: 'En producción FRONTEND_URL es obligatoria y debe empezar con https://',
+    path: ['FRONTEND_URL'],
+  },
+);
 
 const result = envSchema.safeParse(process.env);
 

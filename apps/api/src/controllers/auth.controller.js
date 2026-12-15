@@ -4,10 +4,17 @@ import {
   clearSessionCookies,
   setSessionCookies,
 } from '../config/cookies.config.js';
+import { UnauthenticatedError } from '../errors/index.js';
 import * as authService from '../services/auth.service.js';
+import { SECURITY_EVENT, logSecurityEvent } from '../utils/securityLog.js';
 
 export async function iniciarSesion(req, res) {
-  const sesion = await authService.iniciarSesion(req.validated.body);
+  const sesion = await authService.iniciarSesion(req.validated.body).catch((error) => {
+    if (error instanceof UnauthenticatedError) {
+      logSecurityEvent(SECURITY_EVENT.SIGN_IN_FAILED, req);
+    }
+    throw error;
+  });
   setSessionCookies(res, sesion);
   res.json({ data: { user: await authService.agregarEsAdmin(sesion.user) } });
 }

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js';
-import { base64url as codificar, errors } from 'jose';
+import { SignJWT, base64url as codificar, errors, generateKeyPair } from 'jose';
 import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
-import { supabaseJwks } from '../config/jwt.config.js';
+import { JWT_CONFIG, supabaseJwks } from '../config/jwt.config.js';
 import {
   ConflictError,
   ExternalServiceError,
@@ -14,12 +14,16 @@ import * as authRepository from './auth.repository.js';
 
 vi.mock('../config/supabase.config.js', () => {
   const authClient = {
-    auth: { signInWithPassword: vi.fn(), refreshSession: vi.fn(), verifyOtp: vi.fn() },
+    auth: {
+      getUser: vi.fn(),
+      signInWithPassword: vi.fn(),
+      refreshSession: vi.fn(),
+      verifyOtp: vi.fn(),
+    },
   };
   return {
     supabaseAdmin: {
       auth: {
-        getUser: vi.fn(),
         admin: {
           signOut: vi.fn(),
           generateLink: vi.fn(),
@@ -97,12 +101,58 @@ describe('obtenerUsuarioPorToken', () => {
     .map((parte) => (typeof parte === 'string' ? parte : base64url(parte)))
     .join('.');
 
-  it('no consulta a Supabase Auth: verifica el token localmente', async () => {
+  async function firmarToken() {
+    const { privateKey, publicKey } = await generateKeyPair('ES256');
+    supabaseJwks.mockResolvedValue(publicKey);
+    return new SignJWT({})
+      .setProtectedHeader({ alg: 'ES256' })
+      .setSubject('u1')
+      .setIssuer(JWT_CONFIG.ISSUER)
+      .setAudience(JWT_CONFIG.AUDIENCE)
+      .setExpirationTime('1h')
+      .sign(privateKey);
+  }
+
+  it('descarta un token mal firmado sin consultar a Supabase Auth', async () => {
     supabaseJwks.mockRejectedValue(new errors.JWKSNoMatchingKey());
 
     await expect(authRepository.obtenerUsuarioPorToken(TOKEN)).resolves.toBeNull();
     expect(supabaseJwks).toHaveBeenCalledOnce();
-    expect(supabaseAdmin.auth.getUser).not.toHaveBeenCalled();
+    expect(authClient.getUser).not.toHaveBeenCalled();
+  });
+
+  it('devuelve el usuario si la sesión sigue abierta', async () => {
+    const token = await firmarToken();
+    authClient.getUser.mockResolvedValue({
+      data: { user: { id: 'u1', email: 'ana@mail.com', role: 'authenticated' } },
+      error: null,
+    });
+
+    await expect(authRepository.obtenerUsuarioPorToken(token)).resolves.toEqual({
+      id: 'u1',
+      email: 'ana@mail.com',
+    });
+    expect(authClient.getUser).toHaveBeenCalledWith(token);
+  });
+
+  it.each([
+    ['la sesión se cerró', new AuthSessionMissingError()],
+    ['el usuario se borró', new AuthApiError('User not found', 403, 'user_not_found')],
+  ])('devuelve null con un token vigente si %s', async (_caso, error) => {
+    const token = await firmarToken();
+    authClient.getUser.mockResolvedValue(fallo(error));
+
+    await expect(authRepository.obtenerUsuarioPorToken(token)).resolves.toBeNull();
+  });
+
+  it.each([
+    ['RateLimitError si Supabase limita las solicitudes', LIMITE, RateLimitError],
+    ['ExternalServiceError si Supabase está caído', CAIDO, ExternalServiceError],
+  ])('lanza %s, sin dar la sesión por cerrada', async (_caso, error, Esperado) => {
+    const token = await firmarToken();
+    authClient.getUser.mockResolvedValue(fallo(error));
+
+    await expect(authRepository.obtenerUsuarioPorToken(token)).rejects.toBeInstanceOf(Esperado);
   });
 
   it('lanza ExternalServiceError si no puede obtener las claves públicas', async () => {

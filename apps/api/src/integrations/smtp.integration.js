@@ -20,6 +20,7 @@ function obtenerTransporter() {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === SMTP_CONFIG.PUERTO_SEGURO,
+    requireTLS: env.NODE_ENV === 'production',
     auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
     connectionTimeout: SMTP_CONFIG.TIMEOUT_MS,
     greetingTimeout: SMTP_CONFIG.TIMEOUT_MS,

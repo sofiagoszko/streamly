@@ -56,12 +56,12 @@ Un buscador unificado que permite encontrar cualquier película o serie y saber,
 
 STREAMLY empezó como trabajo grupal de la materia. Esto es lo que aportó cada integrante durante la cursada y sigue presente en la versión actual:
 
-| Integrante        | Contribuciones                                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sofia Lara Goszko | Base del monorepo y CI, plataformas propias y su filtro en la búsqueda, enlaces directos a las plataformas, perfil y gestión de la cuenta, panel de administración, rediseño de toda la interfaz |
-| Silvia Romero     | Búsqueda con filtros, ficha del título, detección de la región por IP, watchlist, sincronización diaria de la disponibilidad                                                                     |
-| Joaquin Montes    | Plataformas disponibles en el detalle y atribución de las fuentes, comparación entre regiones, idiomas de audio y subtítulos                                                                     |
-| Pedro Fiuza       | Esquema inicial de la base, primera versión del registro, el inicio de sesión, el layout y el tema, avisos de disponibilidad por mail, búsqueda según el ánimo                                   |
+| Integrante | Contribuciones                                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sofia      | Base del monorepo y CI, plataformas propias y su filtro en la búsqueda, enlaces directos a las plataformas, perfil y gestión de la cuenta, panel de administración, rediseño de toda la interfaz |
+| Silvia     | Búsqueda con filtros, ficha del título, detección de la región por IP, watchlist, sincronización diaria de la disponibilidad                                                                     |
+| Joaquin    | Plataformas disponibles en el detalle y atribución de las fuentes, comparación entre regiones, idiomas de audio y subtítulos                                                                     |
+| Pedro      | Esquema inicial de la base, primera versión del registro, el inicio de sesión, el layout y el tema, avisos de disponibilidad por mail, búsqueda según el ánimo                                   |
 
 Desde noviembre de 2026 continúo el proyecto por mi cuenta (Sofia). En esta etapa cambié la paleta de colores, rediseñé la búsqueda, el detalle, el registro y el inicio de sesión, pasé el envío de los avisos de disponibilidad a Gmail, y sumé las puntuaciones de IMDb y Rotten Tomatoes, el reparto, los títulos similares, la activación de la cuenta por mail, el despliegue en Vercel y la publicación automática de versiones.
 

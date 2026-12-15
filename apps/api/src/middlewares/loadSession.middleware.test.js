@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { SignJWT, createLocalJWKSet, errors, exportJWK, generateKeyPair } from 'jose';
-import { supabaseAdmin, createAuthClient } from '../config/supabase.config.js';
+import { AuthSessionMissingError } from '@supabase/supabase-js';
+import { createAuthClient } from '../config/supabase.config.js';
 import { JWT_CONFIG } from '../config/jwt.config.js';
 import { ExternalServiceError, UnauthenticatedError } from '../errors/index.js';
 import { USUARIO } from '../test/fixtures.js';
@@ -17,9 +18,9 @@ vi.mock('../config/jwt.config.js', async (importOriginal) => ({
 }));
 
 vi.mock('../config/supabase.config.js', () => {
-  const authClient = { auth: { refreshSession: vi.fn() } };
+  const authClient = { auth: { getUser: vi.fn(), refreshSession: vi.fn() } };
   return {
-    supabaseAdmin: { auth: { getUser: vi.fn() }, from: vi.fn() },
+    supabaseAdmin: { from: vi.fn() },
     createAuthClient: () => authClient,
   };
 });
@@ -62,11 +63,12 @@ function response() {
   return { cookie: vi.fn(), clearCookie: vi.fn() };
 }
 
-const refreshSession = createAuthClient().auth.refreshSession;
+const { getUser, refreshSession } = createAuthClient().auth;
 let fetchSpy;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getUser.mockResolvedValue({ data: { user: USUARIO }, error: null });
   fetchSpy = vi.spyOn(globalThis, 'fetch');
 });
 
@@ -75,8 +77,9 @@ afterEach(() => {
 });
 
 describe('loadSession', () => {
-  it('con un token válido deja el usuario sin consultar a Supabase', async () => {
-    const req = request({ access_token: await firmarToken() });
+  it('con un token válido y la sesión abierta deja el usuario', async () => {
+    const token = await firmarToken();
+    const req = request({ access_token: token });
     const res = response();
     const next = vi.fn();
 
@@ -84,11 +87,21 @@ describe('loadSession', () => {
 
     expect(req.user).toEqual(USUARIO);
     expect(next).toHaveBeenCalledOnce();
-    expect(supabaseAdmin.auth.getUser).not.toHaveBeenCalled();
+    expect(getUser).toHaveBeenCalledExactlyOnceWith(token);
     expect(refreshSession).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
     expect(res.cookie).not.toHaveBeenCalled();
     expect(res.clearCookie).not.toHaveBeenCalled();
+  });
+
+  it('con un token vigente de una sesión cerrada deja la sesión vacía y borra las cookies', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
+    const req = request({ access_token: await firmarToken() });
+    const res = response();
+
+    await loadSession(req, res, vi.fn());
+
+    expect(req.user).toBeNull();
+    expect(res.clearCookie).toHaveBeenCalledWith('access_token', expect.any(Object));
   });
 
   it('con un token vencido y sin refresh token deja la sesión vacía y borra las cookies', async () => {
@@ -148,6 +161,8 @@ describe('loadSession', () => {
     await loadSession(req, response(), vi.fn());
 
     expect(req.user).toBeNull();
+    expect(getUser).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('rechaza un token emitido para otro proyecto o con otra audiencia', async () => {
@@ -180,7 +195,7 @@ describe('loadSession', () => {
 });
 
 describe('requireSession', () => {
-  it('deja pasar un token válido sin hacer pedidos a Supabase Auth', async () => {
+  it('deja pasar un token válido con la sesión abierta', async () => {
     const req = request({ access_token: await firmarToken() });
     const next = vi.fn();
 
@@ -188,7 +203,6 @@ describe('requireSession', () => {
 
     expect(next).toHaveBeenCalledOnce();
     expect(req.user).toEqual(USUARIO);
-    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('responde 401 si el token es inválido y no hay refresh token', async () => {

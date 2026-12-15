@@ -14,7 +14,7 @@ vi.mock('./sendNotifications.job.js', () => ({ sendNotifications: sendNotificati
 
 import cron from 'node-cron';
 import { JOBS_CONFIG } from '../config/jobs.config.js';
-import { registerJobs, runJob } from './index.js';
+import { registerJobs, resumirResultado, runJob } from './index.js';
 
 const OPCIONES = {
   timezone: 'America/Argentina/Buenos_Aires',
@@ -71,6 +71,12 @@ describe('jobs/index', () => {
       eliminadas: 1,
       errores: [],
     });
+  });
+
+  it('resume el resultado sin el texto de los errores', () => {
+    expect(
+      resumirResultado({ enviados: 1, fallidos: 1, errores: ['Aviso 1: 550 <ana@mail.com>'] }),
+    ).toEqual({ enviados: 1, fallidos: 1, errores: 1 });
   });
 
   it('rechaza nombres de job desconocidos', async () => {

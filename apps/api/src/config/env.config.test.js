@@ -22,6 +22,30 @@ describe('env.config', () => {
     ).toBe('clave');
   });
 
+  it.each([undefined, 'http://streamly.example'])(
+    'en producción rechaza FRONTEND_URL=%s',
+    (FRONTEND_URL) => {
+      const result = envSchema.safeParse({
+        ...REQUIRED_ENV,
+        NODE_ENV: 'production',
+        FRONTEND_URL,
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].path).toEqual(['FRONTEND_URL']);
+    },
+  );
+
+  it('en producción acepta FRONTEND_URL con https', () => {
+    const result = envSchema.safeParse({
+      ...REQUIRED_ENV,
+      NODE_ENV: 'production',
+      FRONTEND_URL: 'https://streamly.example',
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it.each(['yes', '1', ''])('rechaza NODE_CRON_RUN=%s', (value) => {
     const result = envSchema.safeParse({ ...REQUIRED_ENV, NODE_CRON_RUN: value });
 

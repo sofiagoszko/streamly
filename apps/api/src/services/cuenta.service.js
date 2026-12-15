@@ -16,6 +16,8 @@ import {
   UnauthenticatedError,
 } from '../errors/index.js';
 import { createDailyBudget } from '../utils/dailyBudget.js';
+import { describeError } from '../utils/describeError.js';
+import { createLinkProof, isValidLinkProof } from '../utils/linkProof.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 
 const { TIPO_ENLACE } = authRepository;
@@ -26,11 +28,7 @@ const activacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
 const presupuestoRegistro = createDailyBudget({ limit: MAX_MAILS_REGISTRO_POR_DIA });
 
 function logError(contexto, error) {
-  console.error(contexto, {
-    code: error?.code,
-    message: error?.message,
-    causa: error?.cause?.code,
-  });
+  console.error(contexto, describeError(error));
 }
 
 export function registrarUsuario({ email }) {
@@ -97,13 +95,13 @@ async function abrirEnlace(tipo, { token }) {
   if (!sesion) {
     throw new InvalidLinkError();
   }
-  return sesion;
+  return { ...sesion, proof: createLinkProof(sesion.user.id) };
 }
 
 /** Elige la contraseña con la sesión de un enlace de activación o de recuperación. */
-export async function establecerPasswordConEnlace(tokensEnlace, { password }) {
+export async function establecerPasswordConEnlace({ proof, ...tokensEnlace }, { password }) {
   const { user, sesionRenovada } = await authService.obtenerSesion(tokensEnlace);
-  if (!user) {
+  if (!user || !isValidLinkProof(proof, user.id)) {
     throw new InvalidLinkError();
   }
 
@@ -115,6 +113,7 @@ export async function establecerPasswordConEnlace(tokensEnlace, { password }) {
   await intentar('No se pudieron limpiar los intentos de ingreso', () =>
     intentoLoginRepository.limpiar(user.email),
   );
+  return user;
 }
 
 async function intentar(contexto, accion) {

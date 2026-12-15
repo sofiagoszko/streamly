@@ -1,8 +1,14 @@
 import { z } from 'zod';
 
-const email = z.email('Ingresá un mail válido');
+const MAX_LARGO_MAIL = 254;
+const MAX_LARGO_PASSWORD_INGRESADA = 200;
 
-const passwordIngresada = z.string().min(1, 'Ingresá tu contraseña');
+const email = z.email('Ingresá un mail válido').max(MAX_LARGO_MAIL, 'El mail es demasiado largo');
+
+const passwordIngresada = z
+  .string()
+  .min(1, 'Ingresá tu contraseña')
+  .max(MAX_LARGO_PASSWORD_INGRESADA, 'La contraseña es demasiado larga');
 
 const linkToken = z
   .string()
@@ -66,7 +72,10 @@ export const passwordResetFormSchema = conConfirmacion(passwordResetSchema, 'pas
 export const accountActivationSchema = passwordResetSchema;
 
 const passwordChangeFieldsSchema = z.object({
-  currentPassword: z.string().min(1, 'Ingresá tu contraseña actual'),
+  currentPassword: z
+    .string()
+    .min(1, 'Ingresá tu contraseña actual')
+    .max(MAX_LARGO_PASSWORD_INGRESADA, 'La contraseña es demasiado larga'),
   newPassword: passwordSchema,
 });
 

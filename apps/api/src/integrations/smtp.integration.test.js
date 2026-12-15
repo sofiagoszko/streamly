@@ -9,6 +9,7 @@ vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn(() => ({ sendMa
 
 vi.mock('../config/env.config.js', () => ({
   env: {
+    NODE_ENV: 'production',
     SMTP_HOST: 'smtp.gmail.com',
     SMTP_PORT: 465,
     SMTP_USER: 'streamly@gmail.com',
@@ -30,7 +31,12 @@ describe('sendEmail', () => {
     await sendEmail(MAIL);
 
     expect(nodemailer.createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ host: 'smtp.gmail.com', port: 465, secure: true }),
+      expect.objectContaining({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        requireTLS: true,
+      }),
     );
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({ ...MAIL, from: 'Streamly <streamly@gmail.com>' }),
