@@ -23,6 +23,7 @@ async function establecerPassword(req, res) {
   const user = await cuentaService.establecerPasswordConEnlace(
     tokensEnlace(req),
     req.validated.body,
+    req.ip,
   );
   logSecurityEvent(SECURITY_EVENT.PASSWORD_SET_BY_LINK, req, user.id);
   clearLinkSessionCookies(res);
@@ -34,7 +35,7 @@ export async function registrar(req, res) {
 }
 
 export async function abrirEnlaceActivacion(req, res) {
-  setLinkSessionCookies(res, await cuentaService.abrirEnlaceActivacion(req.validated.body));
+  setLinkSessionCookies(res, await cuentaService.abrirEnlaceActivacion(req.validated.body, req.ip));
   res.status(204).end();
 }
 
@@ -49,7 +50,10 @@ export function solicitarRecuperacion(req, res) {
 }
 
 export async function abrirEnlaceRecuperacion(req, res) {
-  setLinkSessionCookies(res, await cuentaService.abrirEnlaceRecuperacion(req.validated.body));
+  setLinkSessionCookies(
+    res,
+    await cuentaService.abrirEnlaceRecuperacion(req.validated.body, req.ip),
+  );
   res.status(204).end();
 }
 
@@ -64,6 +68,7 @@ export async function cambiarPassword(req, res) {
     req.user,
     req.validated.body,
     req.sessionTokens,
+    req.ip,
   );
   logSecurityEvent(SECURITY_EVENT.PASSWORD_CHANGED, req);
   setSessionCookies(res, sesion);
@@ -71,13 +76,17 @@ export async function cambiarPassword(req, res) {
 }
 
 export async function solicitarCambioMail(req, res) {
-  await cuentaService.solicitarCambioMail(req.user, req.validated.body);
+  await cuentaService.solicitarCambioMail(req.user, req.validated.body, req.ip);
   logSecurityEvent(SECURITY_EVENT.EMAIL_CHANGE_REQUESTED, req);
   res.status(202).end();
 }
 
 export async function confirmarCambioMail(req, res) {
-  const { user, sesion } = await cuentaService.confirmarCambioMail(req.validated.body, req.user);
+  const { user, sesion } = await cuentaService.confirmarCambioMail(
+    req.validated.body,
+    req.user,
+    req.ip,
+  );
   logSecurityEvent(SECURITY_EVENT.EMAIL_CHANGED, req, user.id);
   if (sesion) {
     setSessionCookies(res, sesion);
@@ -86,7 +95,7 @@ export async function confirmarCambioMail(req, res) {
 }
 
 export async function eliminarCuenta(req, res) {
-  await cuentaService.eliminarCuenta(req.user, req.validated.body, req.sessionTokens);
+  await cuentaService.eliminarCuenta(req.user, req.validated.body, req.sessionTokens, req.ip);
   logSecurityEvent(SECURITY_EVENT.ACCOUNT_DELETED, req);
   clearSessionCookies(res);
   res.status(204).end();

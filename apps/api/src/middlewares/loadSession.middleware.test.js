@@ -18,10 +18,10 @@ vi.mock('../config/jwt.config.js', async (importOriginal) => ({
 }));
 
 vi.mock('../config/supabase.config.js', () => {
-  const authClient = { auth: { getUser: vi.fn(), refreshSession: vi.fn() } };
+  const authClient = { getUser: vi.fn(), refreshSession: vi.fn() };
   return {
     supabaseAdmin: { from: vi.fn() },
-    createAuthClient: () => authClient,
+    createAuthClient: vi.fn(() => authClient),
   };
 });
 
@@ -55,15 +55,17 @@ function firmarToken({
 
 const haceUnMinuto = () => Math.floor(Date.now() / 1000) - 60;
 
+const IP = '203.0.113.7';
+
 function request(cookies) {
-  return { cookies };
+  return { cookies, ip: IP };
 }
 
 function response() {
   return { cookie: vi.fn(), clearCookie: vi.fn() };
 }
 
-const { getUser, refreshSession } = createAuthClient().auth;
+const { getUser, refreshSession } = createAuthClient();
 let fetchSpy;
 
 beforeEach(() => {
@@ -88,6 +90,7 @@ describe('loadSession', () => {
     expect(req.user).toEqual(USUARIO);
     expect(next).toHaveBeenCalledOnce();
     expect(getUser).toHaveBeenCalledExactlyOnceWith(token);
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
     expect(refreshSession).not.toHaveBeenCalled();
     expect(res.cookie).not.toHaveBeenCalled();
     expect(res.clearCookie).not.toHaveBeenCalled();
@@ -136,6 +139,7 @@ describe('loadSession', () => {
     await loadSession(req, res, vi.fn());
 
     expect(refreshSession).toHaveBeenCalledWith({ refresh_token: 'refresh-vigente' });
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
     expect(req.user).toEqual(USUARIO);
     expect(req.sessionTokens).toEqual({
       accessToken: 'access-nuevo',

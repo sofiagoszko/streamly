@@ -50,6 +50,14 @@ activarse; su perfil se borra en cascada. Para ejecutarlo manualmente:
   invalida el token enseguida.
 - **Enlaces de los mails**: elegir la contraseña exige la cookie `link_proof`, una firma que la API
   solo entrega al abrir el enlace (`utils/linkProof.js`). Una sesión común no alcanza.
+- **Límites de Supabase Auth**: las llamadas hechas en nombre de un usuario llevan su IP en
+  `Sb-Forwarded-For`, para que cada uno tenga su propio límite. La IP sale solo de `req.ip`. Requiere
+  una clave `sb_secret_...` y tener activado «Enable IP address forwarding» en Authentication → Rate
+  Limits.
+- **Privacidad**: la IP del usuario se envía a Supabase Auth para limitar abusos, y Supabase la guarda
+  en los datos de la sesión. También se envía a `country.is` para detectar la región. La API no la
+  escribe en sus logs ni en nuestras tablas. Si se publica una política de privacidad, tiene que
+  mencionarlo.
 - **Caché**: todas las respuestas llevan `Cache-Control: no-store`, salvo las rutas públicas que usan
   `cacheControl`.
 - **Eventos**: los ingresos fallidos, los cambios de la cuenta, los bloqueos, los límites superados,

@@ -62,8 +62,8 @@ async function enviarActivacion(email) {
   }
 }
 
-export function abrirEnlaceActivacion(datos) {
-  return abrirEnlace(TIPO_ENLACE.ACTIVACION, datos);
+export function abrirEnlaceActivacion(datos, ip) {
+  return abrirEnlace(TIPO_ENLACE.ACTIVACION, datos, ip);
 }
 
 export function solicitarRecuperacion({ email }) {
@@ -82,16 +82,16 @@ async function enviarRecuperacion(email) {
   }
 }
 
-export function abrirEnlaceRecuperacion(datos) {
-  return abrirEnlace(TIPO_ENLACE.RECUPERACION, datos);
+export function abrirEnlaceRecuperacion(datos, ip) {
+  return abrirEnlace(TIPO_ENLACE.RECUPERACION, datos, ip);
 }
 
 /**
  * Gasta el token del enlace y devuelve su sesión, con la que después se elige la contraseña.
  * Así un enlace ya usado se detecta al abrirlo y no al enviar el formulario.
  */
-async function abrirEnlace(tipo, { token }) {
-  const { sesion } = await verificarEnlace(tipo, token);
+async function abrirEnlace(tipo, { token }, ip) {
+  const { sesion } = await verificarEnlace(tipo, token, ip);
   if (!sesion) {
     throw new InvalidLinkError();
   }
@@ -99,8 +99,8 @@ async function abrirEnlace(tipo, { token }) {
 }
 
 /** Elige la contraseña con la sesión de un enlace de activación o de recuperación. */
-export async function establecerPasswordConEnlace({ proof, ...tokensEnlace }, { password }) {
-  const { user, sesionRenovada } = await authService.obtenerSesion(tokensEnlace);
+export async function establecerPasswordConEnlace({ proof, ...tokensEnlace }, { password }, ip) {
+  const { user, sesionRenovada } = await authService.obtenerSesion(tokensEnlace, ip);
   if (!user || !isValidLinkProof(proof, user.id)) {
     throw new InvalidLinkError();
   }
@@ -108,7 +108,7 @@ export async function establecerPasswordConEnlace({ proof, ...tokensEnlace }, { 
   await authRepository.actualizarUsuario(user.id, { password });
 
   await intentar('No se pudieron cerrar las sesiones tras elegir la contraseña', () =>
-    authService.cerrarTodasLasSesiones(sesionRenovada ?? tokensEnlace),
+    authService.cerrarTodasLasSesiones(sesionRenovada ?? tokensEnlace, ip),
   );
   await intentar('No se pudieron limpiar los intentos de ingreso', () =>
     intentoLoginRepository.limpiar(user.email),
@@ -124,14 +124,14 @@ async function intentar(contexto, accion) {
   }
 }
 
-export async function cambiarPassword(usuario, { currentPassword, newPassword }, tokens) {
-  await authService.verificarIdentidad({ email: usuario.email, password: currentPassword });
+export async function cambiarPassword(usuario, { currentPassword, newPassword }, tokens, ip) {
+  await authService.verificarIdentidad({ email: usuario.email, password: currentPassword }, ip);
   await authRepository.actualizarUsuario(usuario.id, { password: newPassword });
-  await authService.cerrarTodasLasSesiones(tokens);
-  return authService.iniciarSesion({ email: usuario.email, password: newPassword });
+  await authService.cerrarTodasLasSesiones(tokens, ip);
+  return authService.iniciarSesion({ email: usuario.email, password: newPassword }, ip);
 }
 
-export async function solicitarCambioMail(usuario, { email: nuevoEmail, password }) {
+export async function solicitarCambioMail(usuario, { email: nuevoEmail, password }, ip) {
   if (nuevoEmail.toLowerCase() === usuario.email.toLowerCase()) {
     throw new ConflictError('Ese ya es tu mail actual.');
   }
@@ -139,7 +139,7 @@ export async function solicitarCambioMail(usuario, { email: nuevoEmail, password
     throw new RateLimitError(new Error('Cambio de mail pedido dentro del cooldown'));
   }
 
-  await authService.verificarIdentidad({ email: usuario.email, password });
+  await authService.verificarIdentidad({ email: usuario.email, password }, ip);
 
   const token = await authRepository.generarEnlace(TIPO_ENLACE.CAMBIO_MAIL, {
     email: usuario.email,
@@ -159,8 +159,8 @@ export async function solicitarCambioMail(usuario, { email: nuevoEmail, password
   cambiosMailRecientes.set(usuario.id, true);
 }
 
-export async function confirmarCambioMail({ token }, usuarioActual) {
-  const { user, appMetadata, sesion } = await verificarEnlace(TIPO_ENLACE.CAMBIO_MAIL, token);
+export async function confirmarCambioMail({ token }, usuarioActual, ip) {
+  const { user, appMetadata, sesion } = await verificarEnlace(TIPO_ENLACE.CAMBIO_MAIL, token, ip);
 
   const emailAnterior = appMetadata.mail_anterior;
   if (emailAnterior) {
@@ -172,17 +172,17 @@ export async function confirmarCambioMail({ token }, usuarioActual) {
 
   if (sesion && usuarioActual?.id !== user.id) {
     await authService
-      .cerrarSesion(sesion)
+      .cerrarSesion(sesion, ip)
       .catch((error) => logError('No se pudo revocar la sesión del enlace', error));
     return { user, sesion: null };
   }
   return { user, sesion };
 }
 
-export async function eliminarCuenta(usuario, { password }, tokens) {
-  await authService.verificarIdentidad({ email: usuario.email, password });
+export async function eliminarCuenta(usuario, { password }, tokens, ip) {
+  await authService.verificarIdentidad({ email: usuario.email, password }, ip);
   await intentoLoginRepository.limpiar(usuario.email);
-  await authService.cerrarTodasLasSesiones(tokens);
+  await authService.cerrarTodasLasSesiones(tokens, ip);
   await authRepository.eliminarUsuario(usuario.id);
 }
 
@@ -203,8 +203,8 @@ export async function eliminarCuentasSinActivar(ahora = new Date()) {
   return resultado;
 }
 
-async function verificarEnlace(tipo, token) {
-  const resultado = await authRepository.verificarEnlace(tipo, token);
+async function verificarEnlace(tipo, token, ip) {
+  const resultado = await authRepository.verificarEnlace(tipo, token, ip);
   if (!resultado) {
     throw new InvalidLinkError();
   }

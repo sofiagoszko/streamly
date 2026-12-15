@@ -9,7 +9,7 @@ import * as authService from '../services/auth.service.js';
 import { SECURITY_EVENT, logSecurityEvent } from '../utils/securityLog.js';
 
 export async function iniciarSesion(req, res) {
-  const sesion = await authService.iniciarSesion(req.validated.body).catch((error) => {
+  const sesion = await authService.iniciarSesion(req.validated.body, req.ip).catch((error) => {
     if (error instanceof UnauthenticatedError) {
       logSecurityEvent(SECURITY_EVENT.SIGN_IN_FAILED, req);
     }
@@ -25,10 +25,13 @@ export async function iniciarSesion(req, res) {
  */
 export async function cerrarSesion(req, res) {
   try {
-    await authService.cerrarSesion({
-      accessToken: req.cookies?.[ACCESS_TOKEN_COOKIE],
-      refreshToken: req.cookies?.[REFRESH_TOKEN_COOKIE],
-    });
+    await authService.cerrarSesion(
+      {
+        accessToken: req.cookies?.[ACCESS_TOKEN_COOKIE],
+        refreshToken: req.cookies?.[REFRESH_TOKEN_COOKIE],
+      },
+      req.ip,
+    );
   } finally {
     clearSessionCookies(res);
   }

@@ -16,12 +16,20 @@ const serverOptions = {
  */
 export const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, serverOptions);
 
+const FORWARDED_IP_HEADER = 'Sb-Forwarded-For';
+
 /**
- * Cliente con la clave pública, para operaciones de sesión del usuario
+ * Cliente de Auth para operaciones de sesión del usuario
  * (signInWithPassword, refreshSession, recuperación de contraseña).
+ * Usa la clave secreta porque Supabase solo acepta la IP del usuario con ella. Devuelve solo
+ * `auth`, para que no se pueda usar para consultar tablas sin RLS.
  * Crear uno NUEVO por request: esos métodos guardan la sesión en la instancia,
  * y una instancia compartida podría mezclar sesiones de distintos usuarios.
+ * @param {string} [ip] IP del usuario (`req.ip`)
  */
-export function createAuthClient() {
-  return createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, serverOptions);
+export function createAuthClient(ip) {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    ...serverOptions,
+    ...(ip && { global: { headers: { [FORWARDED_IP_HEADER]: ip } } }),
+  }).auth;
 }

@@ -14,12 +14,10 @@ import * as authRepository from './auth.repository.js';
 
 vi.mock('../config/supabase.config.js', () => {
   const authClient = {
-    auth: {
-      getUser: vi.fn(),
-      signInWithPassword: vi.fn(),
-      refreshSession: vi.fn(),
-      verifyOtp: vi.fn(),
-    },
+    getUser: vi.fn(),
+    signInWithPassword: vi.fn(),
+    refreshSession: vi.fn(),
+    verifyOtp: vi.fn(),
   };
   return {
     supabaseAdmin: {
@@ -33,7 +31,7 @@ vi.mock('../config/supabase.config.js', () => {
         },
       },
     },
-    createAuthClient: () => authClient,
+    createAuthClient: vi.fn(() => authClient),
   };
 });
 
@@ -42,7 +40,8 @@ vi.mock('../config/jwt.config.js', async (importOriginal) => ({
   supabaseJwks: vi.fn(),
 }));
 
-const authClient = createAuthClient().auth;
+const authClient = createAuthClient();
+const IP = '203.0.113.7';
 
 const base64url = (objeto) => codificar.encode(JSON.stringify(objeto));
 
@@ -58,6 +57,16 @@ beforeEach(() => {
 });
 
 describe('iniciarSesionConPassword', () => {
+  it('consulta a Supabase con la IP del usuario', async () => {
+    authClient.signInWithPassword.mockResolvedValue(
+      fallo(new AuthApiError('Invalid login credentials', 400, 'invalid_credentials')),
+    );
+
+    await authRepository.iniciarSesionConPassword('a@mail.com', 'x', IP);
+
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
+  });
+
   it('devuelve null solo si las credenciales no coinciden', async () => {
     authClient.signInWithPassword.mockResolvedValue(
       fallo(new AuthApiError('Invalid login credentials', 400, 'invalid_credentials')),
@@ -128,11 +137,12 @@ describe('obtenerUsuarioPorToken', () => {
       error: null,
     });
 
-    await expect(authRepository.obtenerUsuarioPorToken(token)).resolves.toEqual({
+    await expect(authRepository.obtenerUsuarioPorToken(token, IP)).resolves.toEqual({
       id: 'u1',
       email: 'ana@mail.com',
     });
     expect(authClient.getUser).toHaveBeenCalledWith(token);
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
   });
 
   it.each([
@@ -170,7 +180,8 @@ describe('refrescarSesion', () => {
       fallo(new AuthApiError('Invalid Refresh Token', 400, 'refresh_token_not_found')),
     );
 
-    await expect(authRepository.refrescarSesion('revocado')).resolves.toBeNull();
+    await expect(authRepository.refrescarSesion('revocado', IP)).resolves.toBeNull();
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
   });
 
   it('lanza RateLimitError en lugar de tratar la sesión como inválida', async () => {
@@ -365,8 +376,9 @@ describe('verificarEnlace', () => {
     );
 
     await expect(
-      authRepository.verificarEnlace(authRepository.TIPO_ENLACE.RECUPERACION, 'hash'),
+      authRepository.verificarEnlace(authRepository.TIPO_ENLACE.RECUPERACION, 'hash', IP),
     ).resolves.toBeNull();
+    expect(createAuthClient).toHaveBeenCalledExactlyOnceWith(IP);
   });
 
   it('lanza ExternalServiceError si Supabase falla', async () => {
