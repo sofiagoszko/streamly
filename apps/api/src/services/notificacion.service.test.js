@@ -150,6 +150,19 @@ describe('enviarNotificaciones', () => {
     expect(notificacionRepository.marcarEnviadas).toHaveBeenCalledWith([2], expect.any(String));
   });
 
+  it('no deja en el log el mail del destinatario que devuelve el servidor', async () => {
+    notificacionRepository.listarPorEnviar.mockResolvedValue([aviso(1)]);
+    emailService.enviarAvisoDisponibilidad.mockRejectedValueOnce(
+      new ExternalServiceError('el servicio de mails', new Error('550 5.1.1 <ana@mail.com>')),
+    );
+
+    await enviarNotificaciones();
+
+    const registro = JSON.stringify(console.warn.mock.calls);
+    expect(registro).toContain('550 5.1.1 <[mail]>');
+    expect(registro).not.toContain('ana@mail.com');
+  });
+
   it('manda cada lote en su propio mail aunque se hayan generado avisos nuevos del título', async () => {
     const creadaDespues = '2026-10-27T09:00:00.000000+00:00';
     notificacionRepository.listarPorEnviar.mockResolvedValue([

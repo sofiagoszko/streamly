@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app.js';
+import { RATE_LIMIT_SESION } from '../config/cuenta.config.js';
 import { RATE_LIMIT_AGREGAR_WATCHLIST } from '../config/watchlist.config.js';
 import { NotFoundError } from '../errors/index.js';
+import { loadSession } from '../middlewares/loadSession.middleware.js';
 import * as watchlistService from '../services/watchlist.service.js';
 
 vi.mock('../middlewares/loadSession.middleware.js', () => ({
@@ -115,5 +117,19 @@ describe('rutas de watchlist', () => {
     expect(respuesta.status).toBe(429);
     expect(respuesta.body.error.code).toBe('RATE_LIMITED');
     expect(watchlistService.agregarAWatchlist).not.toHaveBeenCalled();
+  });
+
+  it('responde 429 antes de revisar la sesión cuando una IP supera el límite de consultas', async () => {
+    const app = createApp();
+    for (let intento = 0; intento < RATE_LIMIT_SESION.maxRequests; intento += 1) {
+      await request(app).get('/api/watchlist');
+    }
+    loadSession.mockClear();
+
+    const respuesta = await request(app).get('/api/watchlist');
+
+    expect(respuesta.status).toBe(429);
+    expect(respuesta.body.error.code).toBe('RATE_LIMITED');
+    expect(loadSession).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import { AppError, NotFoundError } from '../errors/index.js';
+import { describeError } from '../utils/describeError.js';
 import { logSecurityEvent } from '../utils/securityLog.js';
 
 const SECURITY_ERROR_CODES = new Set([
@@ -37,7 +38,7 @@ export function errorHandler(error, req, res, _next) {
 
   if (error instanceof AppError) {
     if (error.status >= 500) {
-      console.error(error);
+      console.error(describeError(error));
     } else if (SECURITY_ERROR_CODES.has(error.code)) {
       logSecurityEvent(error.code, req);
     }
@@ -57,7 +58,7 @@ export function errorHandler(error, req, res, _next) {
     return res.status(error.status).json({ error: REQUEST_ERRORS[error.status] ?? BAD_REQUEST });
   }
 
-  console.error(error);
+  console.error(describeError(error));
   return res.status(500).json({
     error: { code: 'INTERNAL', message: 'Ocurrió un error inesperado' },
   });

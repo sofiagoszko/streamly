@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DatabaseError, ForbiddenError, NotFoundError } from '../errors/index.js';
+import {
+  DatabaseError,
+  ExternalServiceError,
+  ForbiddenError,
+  NotFoundError,
+} from '../errors/index.js';
 import { errorHandler, notFoundHandler } from './errorHandler.middleware.js';
 
 function crearRes() {
@@ -36,6 +41,18 @@ describe('errorHandler', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('detalle interno');
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it('no registra el mail del destinatario cuando falla el envío de un mail', () => {
+    const causa = Object.assign(new Error('550 5.1.1 <ana@mail.com>'), {
+      rejected: ['ana@mail.com'],
+    });
+
+    errorHandler(new ExternalServiceError('el servicio de mails', causa), {}, crearRes(), vi.fn());
+
+    const registro = JSON.stringify(console.error.mock.calls);
+    expect(registro).toContain('550 5.1.1');
+    expect(registro).not.toContain('ana@mail.com');
   });
 
   it('responde 400 INVALID_JSON si el body no es JSON válido', () => {

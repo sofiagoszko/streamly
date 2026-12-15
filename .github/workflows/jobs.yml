@@ -36,9 +36,9 @@ jobs:
           cache: npm
 
       - name: Actualizar npm
-        run: npm install -g npm@11
+        run: npm install -g npm@11.21.3
 
-      - run: npm ci
+      - run: npm ci --omit=dev --ignore-scripts
 
       # Los secretos van solo en este paso: la instalación de dependencias no los ve
       - name: Ejecutar el job
@@ -50,7 +50,6 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
           DEFAULT_REGION: ${{ vars.DEFAULT_REGION || 'AR' }}
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           STREAMING_AVAILABILITY_API_KEY: ${{ secrets.STREAMING_AVAILABILITY_API_KEY }}
           SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}

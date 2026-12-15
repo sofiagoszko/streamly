@@ -24,7 +24,7 @@ jobs:
 
       # Node 22 trae npm 10 y el proyecto exige npm >= 11
       - name: Actualizar npm
-        run: npm install -g npm@11
+        run: npm install -g npm@11.21.3
 
       - run: npm ci
 
@@ -50,7 +50,7 @@ jobs:
           cache: npm
 
       - name: Actualizar npm
-        run: npm install -g npm@11
+        run: npm install -g npm@11.21.3
 
       - run: npm ci
 

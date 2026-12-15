@@ -1,4 +1,5 @@
-import { runJob } from './index.js';
+import { describeError } from '../utils/describeError.js';
+import { resumirResultado, runJob } from './index.js';
 
 const nombre = process.argv[2];
 
@@ -8,12 +9,12 @@ if (!nombre) {
 } else {
   try {
     const resultado = await runJob(nombre);
-    console.info('Terminó el job ' + nombre, resultado);
+    console.info('Terminó el job ' + nombre, resumirResultado(resultado));
     if (resultado.errores.length > 0) {
       process.exitCode = 1;
     }
   } catch (error) {
-    console.error('Falló el job ' + nombre, error);
+    console.error('Falló el job ' + nombre, describeError(error));
     process.exitCode = 1;
   }
 }

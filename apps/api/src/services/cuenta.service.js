@@ -16,6 +16,7 @@ import {
   UnauthenticatedError,
 } from '../errors/index.js';
 import { createDailyBudget } from '../utils/dailyBudget.js';
+import { describeError } from '../utils/describeError.js';
 import { createLinkProof, isValidLinkProof } from '../utils/linkProof.js';
 import { createTtlCache } from '../utils/ttlCache.js';
 
@@ -27,11 +28,7 @@ const activacionesRecientes = createTtlCache(COOLDOWN_ENVIO_MAIL);
 const presupuestoRegistro = createDailyBudget({ limit: MAX_MAILS_REGISTRO_POR_DIA });
 
 function logError(contexto, error) {
-  console.error(contexto, {
-    code: error?.code,
-    message: error?.message,
-    causa: error?.cause?.code,
-  });
+  console.error(contexto, describeError(error));
 }
 
 export function registrarUsuario({ email }) {

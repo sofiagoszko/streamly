@@ -187,6 +187,9 @@ describe('POST /api/auth/sign-in', () => {
     expect(res.body.error.message).toBe('El mail o la contraseña no son correctos');
     expect(intentoLoginRepository.registrarFallido).toHaveBeenCalledWith(USUARIO.email, 5, 15);
     expect(cookiesDe(res)).toBe('');
+    const registro = console.warn.mock.calls[0][0];
+    expect(JSON.parse(registro)).toMatchObject({ type: 'security', event: 'SIGN_IN_FAILED' });
+    expect(registro).not.toContain(USUARIO.email);
   });
 
   it('responde 401 si la cuenta no está activada, sin contarlo como intento fallido', async () => {
@@ -907,11 +910,13 @@ describe('POST /api/auth/email-change/confirm', () => {
       .send({ token: TOKEN_ENLACE });
 
     expect(res.status).toBe(200);
-    expect(consoleError).toHaveBeenCalledWith(expect.any(String), {
-      code: 'EXTERNAL_SERVICE',
-      message: expect.any(String),
-      causa: 'EENVELOPE',
-    });
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        code: 'EXTERNAL_SERVICE',
+        cause: expect.objectContaining({ code: 'EENVELOPE' }),
+      }),
+    );
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(USUARIO.email);
     consoleError.mockRestore();
   });

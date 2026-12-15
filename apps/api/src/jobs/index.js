@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { JOBS_CONFIG } from '../config/jobs.config.js';
+import { describeError } from '../utils/describeError.js';
 import { deleteInactiveAccounts } from './deleteInactiveAccounts.job.js';
 import { sendNotifications } from './sendNotifications.job.js';
 import { syncAvailability } from './syncAvailability.job.js';
@@ -8,17 +9,17 @@ const JOBS = Object.freeze({ syncAvailability, sendNotifications, deleteInactive
 
 let tasks;
 
+/** Los logs de GitHub Actions son públicos: el texto de los errores no se imprime. */
+export function resumirResultado({ errores, ...totales }) {
+  return { ...totales, errores: errores.length };
+}
+
 async function ejecutarSincronizacionProgramada() {
   try {
     const resultado = await syncAvailability();
-    console.info('Terminó la sincronización diaria de disponibilidad', {
-      sincronizacionId: resultado.sincronizacionId,
-      combinacionesProcesadas: resultado.combinacionesProcesadas,
-      combinacionesPendientes: resultado.combinacionesPendientes,
-      errores: resultado.errores.length,
-    });
+    console.info('Terminó la sincronización diaria de disponibilidad', resumirResultado(resultado));
   } catch (error) {
-    console.error('Falló la sincronización diaria de disponibilidad', error);
+    console.error('Falló la sincronización diaria de disponibilidad', describeError(error));
   }
 }
 
@@ -32,7 +33,7 @@ async function ejecutarEnvioProgramado() {
       });
     }
   } catch (error) {
-    console.error('Falló el envío de avisos de disponibilidad', error);
+    console.error('Falló el envío de avisos de disponibilidad', describeError(error));
   }
 }
 
@@ -46,7 +47,7 @@ async function ejecutarLimpiezaProgramada() {
       });
     }
   } catch (error) {
-    console.error('Falló la limpieza de cuentas sin activar', error);
+    console.error('Falló la limpieza de cuentas sin activar', describeError(error));
   }
 }
 
