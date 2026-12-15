@@ -388,7 +388,10 @@ describe('POST /api/auth/sign-out', () => {
       .set('Cookie', 'access_token=vencido; refresh_token=refresh-de-prueba');
 
     expect(res.status).toBe(204);
-    expect(authRepository.refrescarSesion).toHaveBeenCalledWith('refresh-de-prueba');
+    expect(authRepository.refrescarSesion).toHaveBeenCalledWith(
+      'refresh-de-prueba',
+      expect.any(String),
+    );
     expect(authRepository.cerrarSesion).toHaveBeenLastCalledWith('access-nuevo');
     expect(cookiesDe(res)).not.toMatch(/access_token=access-nuevo/);
   });
@@ -456,6 +459,7 @@ describe.each([
       expect(authRepository.verificarEnlace).toHaveBeenCalledWith(
         authRepository.TIPO_ENLACE[tipo],
         TOKEN_ENLACE,
+        expect.any(String),
       );
       expect(cookiesDe(res)).toMatch(/link_access_token=access-del-enlace;[^;]*Max-Age=1800/);
       expect(cookiesDe(res)).toMatch(/link_proof=\d+\.[\w-]+;[^;]*Max-Age=1800/);
@@ -496,7 +500,10 @@ describe.each([
         .send({ password: PASSWORD_VALIDA });
 
       expect(res.status).toBe(204);
-      expect(authRepository.obtenerUsuarioPorToken).toHaveBeenCalledWith('access-del-enlace');
+      expect(authRepository.obtenerUsuarioPorToken).toHaveBeenCalledWith(
+        'access-del-enlace',
+        expect.any(String),
+      );
       expect(authRepository.actualizarUsuario).toHaveBeenCalledWith(USUARIO.id, {
         password: PASSWORD_VALIDA,
       });
@@ -1062,6 +1069,155 @@ it('rechaza con 400 un mail o una contraseña de ingreso demasiado largos', asyn
   expect(res.status).toBe(400);
   expect(res.body.error.details.map(({ field }) => field)).toEqual(['email', 'password']);
   expect(intentoLoginRepository.obtenerBloqueo).not.toHaveBeenCalled();
+});
+
+describe('IP que se informa a Supabase Auth', () => {
+  const IP = '203.0.113.7';
+  const PROXY_LOCAL = '127.0.0.1/8, ::1/128';
+  const COOKIES_VENCIDAS = 'access_token=vencido; refresh_token=refresh-de-prueba';
+  const FUNCIONES_CON_IP = [
+    'iniciarSesionConPassword',
+    'obtenerUsuarioPorToken',
+    'refrescarSesion',
+    'verificarEnlace',
+  ];
+
+  function ipsInformadas() {
+    return FUNCIONES_CON_IP.flatMap((nombre) =>
+      authRepository[nombre].mock.calls.map((argumentos) => [nombre, argumentos.at(-1)]),
+    );
+  }
+
+  beforeEach(() => {
+    authRepository.iniciarSesionConPassword.mockResolvedValue(SESION);
+    authRepository.obtenerUsuarioPorToken.mockImplementation(async (token) =>
+      token === 'vencido' ? null : USUARIO,
+    );
+    authRepository.refrescarSesion.mockResolvedValue(SESION);
+    authRepository.cerrarSesion.mockImplementation(async (token) => token !== 'vencido');
+    authRepository.generarEnlace.mockResolvedValue(TOKEN_ENLACE);
+    authRepository.verificarEnlace.mockResolvedValue({
+      user: USUARIO,
+      appMetadata: {},
+      sesion: SESION_ENLACE,
+    });
+  });
+
+  it.each([
+    {
+      caso: 'iniciar sesión',
+      metodo: 'post',
+      ruta: '/api/auth/sign-in',
+      body: { email: USUARIO.email, password: PASSWORD_VALIDA },
+      llamadas: ['iniciarSesionConPassword'],
+    },
+    {
+      caso: 'renovar la sesión',
+      metodo: 'get',
+      ruta: '/api/auth/session',
+      cookies: COOKIES_VENCIDAS,
+      llamadas: ['obtenerUsuarioPorToken', 'refrescarSesion'],
+    },
+    {
+      caso: 'cerrar una sesión vencida',
+      metodo: 'post',
+      ruta: '/api/auth/sign-out',
+      cookies: COOKIES_VENCIDAS,
+      llamadas: ['refrescarSesion'],
+    },
+    {
+      caso: 'abrir el enlace de activación',
+      metodo: 'post',
+      ruta: '/api/auth/account-activation/verify',
+      body: { token: TOKEN_ENLACE },
+      llamadas: ['verificarEnlace'],
+    },
+    {
+      caso: 'abrir el enlace de recuperación',
+      metodo: 'post',
+      ruta: '/api/auth/password-reset/verify',
+      body: { token: TOKEN_ENLACE },
+      llamadas: ['verificarEnlace'],
+    },
+    {
+      caso: 'cambiar la contraseña',
+      metodo: 'post',
+      ruta: '/api/auth/password-change',
+      cookies: COOKIES_SESION,
+      body: { currentPassword: PASSWORD_VALIDA, newPassword: 'Nueva#2026' },
+      llamadas: ['iniciarSesionConPassword', 'iniciarSesionConPassword', 'obtenerUsuarioPorToken'],
+    },
+    {
+      caso: 'pedir el cambio de mail',
+      metodo: 'post',
+      ruta: '/api/auth/email-change',
+      cookies: COOKIES_SESION,
+      body: { email: 'nuevo@mail.com', password: PASSWORD_VALIDA },
+      llamadas: ['iniciarSesionConPassword', 'obtenerUsuarioPorToken'],
+    },
+    {
+      caso: 'confirmar el cambio de mail',
+      metodo: 'post',
+      ruta: '/api/auth/email-change/confirm',
+      cookies: COOKIES_SESION,
+      body: { token: TOKEN_ENLACE },
+      llamadas: ['obtenerUsuarioPorToken', 'verificarEnlace'],
+    },
+    {
+      caso: 'eliminar la cuenta',
+      metodo: 'delete',
+      ruta: '/api/auth/account',
+      cookies: COOKIES_SESION,
+      body: { password: PASSWORD_VALIDA },
+      llamadas: ['iniciarSesionConPassword', 'obtenerUsuarioPorToken'],
+    },
+  ])('al $caso manda la IP del usuario', async ({ metodo, ruta, cookies = '', body, llamadas }) => {
+    const app = createApp();
+    app.set('trust proxy', PROXY_LOCAL);
+
+    const res = await request(app)
+      [metodo](ruta)
+      .set('X-Forwarded-For', IP)
+      .set('Cookie', cookies)
+      .send(body);
+
+    expect(res.status).toBeLessThan(300);
+    expect(ipsInformadas()).toEqual(llamadas.map((nombre) => [nombre, IP]));
+  });
+
+  it.each(['/api/auth/account-activation', '/api/auth/password-reset'])(
+    'al elegir la contraseña en %s manda la IP del usuario',
+    async (ruta) => {
+      authRepository.obtenerUsuarioPorToken.mockResolvedValue(null);
+      const app = createApp();
+      app.set('trust proxy', PROXY_LOCAL);
+
+      const res = await request(app)
+        .post(ruta)
+        .set('X-Forwarded-For', IP)
+        .set('Cookie', cookiesEnlace())
+        .send({ password: PASSWORD_VALIDA });
+
+      expect(res.status).toBe(204);
+      expect(ipsInformadas()).toEqual([
+        ['obtenerUsuarioPorToken', IP],
+        ['refrescarSesion', IP],
+      ]);
+    },
+  );
+
+  it('ignora los headers de IP que manda el cliente si no hay un proxy de confianza', async () => {
+    await request(createApp())
+      .post('/api/auth/sign-in')
+      .set('X-Forwarded-For', IP)
+      .set('X-Real-IP', IP)
+      .set('Sb-Forwarded-For', IP)
+      .send({ email: USUARIO.email, password: PASSWORD_VALIDA });
+
+    expect(ipsInformadas()).toEqual([
+      ['iniciarSesionConPassword', expect.stringMatching(/127\.0\.0\.1|::1/)],
+    ]);
+  });
 });
 
 describe('límites por IP de los cambios de la cuenta', () => {

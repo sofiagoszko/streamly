@@ -9,8 +9,9 @@ import * as authService from '../services/auth.service.js';
 /**
  * Deja en `req.user` el usuario de la sesión (`{ id, email }`) o `null` si no hay sesión.
  * No corta el request: para exigir sesión usar `requireSession` después de este middleware.
- * El access token se verifica localmente con las claves públicas (JWKS) del proyecto, sin
- * consultar a Supabase. Si venció, lo renueva con el refresh token y actualiza las cookies.
+ * El access token se verifica localmente con las claves públicas (JWKS) del proyecto y después se
+ * consulta a Supabase Auth si la sesión sigue abierta. Si venció, lo renueva con el refresh token
+ * y actualiza las cookies.
  */
 export async function loadSession(req, res, next) {
   const accessToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
@@ -22,7 +23,10 @@ export async function loadSession(req, res, next) {
     return next();
   }
 
-  const { user, sesionRenovada } = await authService.obtenerSesion({ accessToken, refreshToken });
+  const { user, sesionRenovada } = await authService.obtenerSesion(
+    { accessToken, refreshToken },
+    req.ip,
+  );
 
   if (sesionRenovada) {
     setSessionCookies(res, sesionRenovada);

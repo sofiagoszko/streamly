@@ -86,8 +86,8 @@ function errorDelServicio(error) {
 /**
  * @returns {Promise<Sesion | null>} null si el mail o la contraseña no coinciden
  */
-export async function iniciarSesionConPassword(email, password) {
-  const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
+export async function iniciarSesionConPassword(email, password, ip) {
+  const { data, error } = await createAuthClient(ip).signInWithPassword({ email, password });
 
   if (error) {
     if (error.code === 'invalid_credentials') {
@@ -133,12 +133,12 @@ async function esTokenBienFirmado(accessToken) {
  * abierta: un token robado deja de servir apenas se cierra la sesión o se borra la cuenta.
  * @returns {Promise<UsuarioSesion | null>} null si el token no es válido o la sesión se cerró
  */
-export async function obtenerUsuarioPorToken(accessToken) {
+export async function obtenerUsuarioPorToken(accessToken, ip) {
   if (!(await esTokenBienFirmado(accessToken))) {
     return null;
   }
 
-  const { data, error } = await createAuthClient().auth.getUser(accessToken);
+  const { data, error } = await createAuthClient(ip).getUser(accessToken);
   if (error) {
     if (esSesionInvalida(error)) {
       return null;
@@ -149,8 +149,8 @@ export async function obtenerUsuarioPorToken(accessToken) {
 }
 
 /** @returns {Promise<Sesion | null>} null si el refresh token no es válido */
-export async function refrescarSesion(refreshToken) {
-  const { data, error } = await createAuthClient().auth.refreshSession({
+export async function refrescarSesion(refreshToken, ip) {
+  const { data, error } = await createAuthClient(ip).refreshSession({
     refresh_token: refreshToken,
   });
 
@@ -200,8 +200,8 @@ export async function generarEnlace(tipo, { email, nuevoEmail }) {
   return data.properties.hashed_token;
 }
 
-export async function verificarEnlace(tipo, tokenHash) {
-  const { data, error } = await createAuthClient().auth.verifyOtp({
+export async function verificarEnlace(tipo, tokenHash, ip) {
+  const { data, error } = await createAuthClient(ip).verifyOtp({
     token_hash: tokenHash,
     type: tipo.verificar,
   });

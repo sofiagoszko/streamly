@@ -16,8 +16,12 @@ const CREDENCIALES_INVALIDAS = 'El mail o la contraseña no son correctos';
  * E4HU2: inicia sesión con mail y contraseña.
  * @returns {Promise<import('../repositories/auth.repository.js').Sesion>}
  */
-export function iniciarSesion(credenciales) {
-  return autenticarConBloqueo(credenciales, () => new UnauthenticatedError(CREDENCIALES_INVALIDAS));
+export function iniciarSesion(credenciales, ip) {
+  return autenticarConBloqueo(
+    credenciales,
+    () => new UnauthenticatedError(CREDENCIALES_INVALIDAS),
+    ip,
+  );
 }
 
 /**
@@ -33,21 +37,22 @@ export async function agregarEsAdmin(user) {
   return { ...user, esAdmin };
 }
 
-export async function verificarIdentidad(credenciales) {
+export async function verificarIdentidad(credenciales, ip) {
   const sesion = await autenticarConBloqueo(
     credenciales,
     () => new ForbiddenError('La contraseña actual no es correcta'),
+    ip,
   );
   await authRepository.cerrarSesion(sesion.accessToken);
 }
 
-async function autenticarConBloqueo({ email, password }, crearErrorCredenciales) {
+async function autenticarConBloqueo({ email, password }, crearErrorCredenciales, ip) {
   const bloqueadoHasta = await intentoLoginRepository.obtenerBloqueo(email);
   if (bloqueadoHasta) {
     throw new TooManyAttemptsError(bloqueadoHasta);
   }
 
-  const sesion = await authRepository.iniciarSesionConPassword(email, password);
+  const sesion = await authRepository.iniciarSesionConPassword(email, password, ip);
   if (!sesion) {
     const nuevoBloqueo = await intentoLoginRepository.registrarFallido(
       email,
@@ -71,16 +76,16 @@ async function autenticarConBloqueo({ email, password }, crearErrorCredenciales)
  *
  * @returns {Promise<{ user: import('../repositories/auth.repository.js').UsuarioSesion | null, sesionRenovada?: import('../repositories/auth.repository.js').Sesion }>}
  */
-export async function obtenerSesion({ accessToken, refreshToken }) {
+export async function obtenerSesion({ accessToken, refreshToken }, ip) {
   if (accessToken) {
-    const user = await authRepository.obtenerUsuarioPorToken(accessToken);
+    const user = await authRepository.obtenerUsuarioPorToken(accessToken, ip);
     if (user) {
       return { user };
     }
   }
 
   if (refreshToken) {
-    const sesionRenovada = await renovarSesion(refreshToken);
+    const sesionRenovada = await renovarSesion(refreshToken, ip);
     if (sesionRenovada) {
       return { user: sesionRenovada.user, sesionRenovada };
     }
@@ -93,22 +98,24 @@ export async function obtenerSesion({ accessToken, refreshToken }) {
  * Cierra la sesión de este dispositivo revocando su refresh token. Si el access token
  * venció, primero lo renueva: Supabase necesita un access token válido para revocar.
  */
-export function cerrarSesion(tokens) {
-  return revocarSesion(tokens, (accessToken) => authRepository.cerrarSesion(accessToken));
+export function cerrarSesion(tokens, ip) {
+  return revocarSesion(tokens, (accessToken) => authRepository.cerrarSesion(accessToken), ip);
 }
 
-export function cerrarTodasLasSesiones(tokens) {
-  return revocarSesion(tokens, (accessToken) =>
-    authRepository.cerrarSesion(accessToken, authRepository.ALCANCE_SESION.GLOBAL),
+export function cerrarTodasLasSesiones(tokens, ip) {
+  return revocarSesion(
+    tokens,
+    (accessToken) => authRepository.cerrarSesion(accessToken, authRepository.ALCANCE_SESION.GLOBAL),
+    ip,
   );
 }
 
-async function revocarSesion({ accessToken, refreshToken }, revocar) {
+async function revocarSesion({ accessToken, refreshToken }, revocar, ip) {
   if (accessToken && (await revocar(accessToken))) {
     return;
   }
 
-  const sesion = refreshToken ? await renovarSesion(refreshToken) : null;
+  const sesion = refreshToken ? await renovarSesion(refreshToken, ip) : null;
   if (sesion) {
     await revocar(sesion.accessToken);
   }
@@ -120,11 +127,11 @@ async function revocarSesion({ accessToken, refreshToken }, revocar) {
 // del refresh token que tiene Supabase, 10 segundos por defecto.)
 const renovacionesEnCurso = new Map();
 
-function renovarSesion(refreshToken) {
+function renovarSesion(refreshToken, ip) {
   let renovacion = renovacionesEnCurso.get(refreshToken);
   if (!renovacion) {
     renovacion = authRepository
-      .refrescarSesion(refreshToken)
+      .refrescarSesion(refreshToken, ip)
       .finally(() => renovacionesEnCurso.delete(refreshToken));
     renovacionesEnCurso.set(refreshToken, renovacion);
   }
