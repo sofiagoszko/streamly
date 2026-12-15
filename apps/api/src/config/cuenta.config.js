@@ -19,6 +19,7 @@ export const RATE_LIMIT_REGISTRO_DIARIO = crearLimite(20, ONE_DAY_MINUTES);
 export const RATE_LIMIT_INICIO_SESION = crearLimite(10, 15);
 export const RATE_LIMIT_ENLACE_CUENTA = crearLimite(10, 15);
 export const RATE_LIMIT_CAMBIO_CUENTA = crearLimite(10, 15);
+export const RATE_LIMIT_SESION = crearLimite(120);
 
 export function crearEnlace(ruta, token) {
   const url = new URL(ruta, env.FRONTEND_URL);

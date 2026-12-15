@@ -19,6 +19,7 @@ import {
   RATE_LIMIT_RECUPERACION,
   RATE_LIMIT_REGISTRO,
   RATE_LIMIT_REGISTRO_DIARIO,
+  RATE_LIMIT_SESION,
 } from '../config/cuenta.config.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -36,6 +37,7 @@ const limitarActivacion = rateLimit(RATE_LIMIT_ENLACE_CUENTA);
 const limitarCambioPassword = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 const limitarCambioMail = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
 const limitarEliminarCuenta = rateLimit(RATE_LIMIT_CAMBIO_CUENTA);
+const limitarSesion = rateLimit(RATE_LIMIT_SESION);
 
 authRoutes.post(
   '/sign-up',
@@ -62,8 +64,9 @@ authRoutes.post(
   validate({ body: signInSchema }),
   authController.iniciarSesion,
 );
+// Sin límite: con un 429 las cookies quedarían vivas aunque la web muestre la sesión cerrada
 authRoutes.post('/sign-out', authController.cerrarSesion);
-authRoutes.get('/session', loadSession, authController.obtenerSesion);
+authRoutes.get('/session', limitarSesion, loadSession, authController.obtenerSesion);
 
 authRoutes.post(
   '/password-recovery',

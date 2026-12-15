@@ -8,8 +8,11 @@ import { tituloRoutes } from './titulo.routes.js';
 import { plataformaRoutes } from './plataforma.routes.js';
 import { watchlistRoutes } from './watchlist.routes.js';
 import { adminRoutes } from './admin.routes.js';
+import { noStore } from '../middlewares/noStore.middleware.js';
 
 export const routes = Router();
+
+routes.use(noStore);
 
 routes.get('/health', (_req, res) => res.json({ data: { status: 'ok' } }));
 routes.use('/busqueda/propias', busquedaPropiasRoutes);

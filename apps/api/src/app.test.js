@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from './app.js';
 
@@ -26,5 +26,47 @@ describe('GET /api/health', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INVALID_JSON');
+  });
+
+  it('responde 413 si el cuerpo supera el tamaño máximo', async () => {
+    const res = await request(createApp())
+      .post('/api/auth/sign-in')
+      .send({ email: 'x'.repeat(200_000) });
+
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it.each([
+    ['charset', { 'Content-Type': 'application/json; charset=foo' }],
+    ['encoding', { 'Content-Type': 'application/json', 'Content-Encoding': 'foo' }],
+  ])('responde 415 si el %s no es compatible', async (_caso, headers) => {
+    const res = await request(createApp()).post('/api/auth/sign-in').set(headers).send('{}');
+
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('responde 400 si la URL está mal codificada', async () => {
+    const res = await request(createApp()).get('/api/titulos/%E0%A4%A/1');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it.each(['/api/health', '/api/no-existe'])('no deja guardar en caché %s', async (ruta) => {
+    const res = await request(createApp()).get(ruta);
+
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('no deja guardar en caché el error de una ruta pública con caché', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await request(createApp()).get('/api/titulos/destacados');
+
+    expect(res.status).toBe(502);
+    expect(res.headers['cache-control']).toBe('no-store');
+    vi.restoreAllMocks();
   });
 });

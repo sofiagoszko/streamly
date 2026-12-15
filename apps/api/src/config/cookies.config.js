@@ -41,6 +41,7 @@ export function clearSessionCookies(res) {
 // sesión en la app: solo sirve para elegir la contraseña y dura lo mismo que el enlace.
 export const LINK_ACCESS_TOKEN_COOKIE = 'link_access_token';
 export const LINK_REFRESH_TOKEN_COOKIE = 'link_refresh_token';
+export const LINK_PROOF_COOKIE = 'link_proof';
 
 const linkCookieOptions = { ...sessionCookieOptions, sameSite: 'strict', path: '/api/auth' };
 
@@ -49,10 +50,12 @@ export function setLinkSessionCookies(res, session) {
   const opciones = { ...linkCookieOptions, maxAge: MINUTOS_VENCIMIENTO_ENLACE * 60_000 };
   res.cookie(LINK_ACCESS_TOKEN_COOKIE, session.accessToken, opciones);
   res.cookie(LINK_REFRESH_TOKEN_COOKIE, session.refreshToken, opciones);
+  res.cookie(LINK_PROOF_COOKIE, session.proof, opciones);
 }
 
 /** @param {import('express').Response} res */
 export function clearLinkSessionCookies(res) {
   res.clearCookie(LINK_ACCESS_TOKEN_COOKIE, linkCookieOptions);
   res.clearCookie(LINK_REFRESH_TOKEN_COOKIE, linkCookieOptions);
+  res.clearCookie(LINK_PROOF_COOKIE, linkCookieOptions);
 }

@@ -112,26 +112,40 @@ const CODIGOS_TOKEN_INVALIDO = new Set([
   'ERR_JOSE_NOT_SUPPORTED',
 ]);
 
-/**
- * Verifica el access token localmente con las claves públicas del proyecto, sin consultar
- * a Supabase Auth en cada request. Contra: una sesión cerrada o un usuario borrado siguen
- * siendo válidos hasta que vence el access token (1 hora por defecto en Supabase).
- * @returns {Promise<UsuarioSesion | null>} null si el token no es válido o venció
- */
-export async function obtenerUsuarioPorToken(accessToken) {
+async function esTokenBienFirmado(accessToken) {
   try {
-    const { payload } = await jwtVerify(accessToken, supabaseJwks, {
+    await jwtVerify(accessToken, supabaseJwks, {
       issuer: JWT_CONFIG.ISSUER,
       audience: JWT_CONFIG.AUDIENCE,
       requiredClaims: ['sub', 'exp'],
     });
-    return { id: payload.sub, email: payload.email };
+    return true;
   } catch (error) {
     if (CODIGOS_TOKEN_INVALIDO.has(error.code)) {
-      return null;
+      return false;
     }
     throw new ExternalServiceError(SERVICIO_AUTENTICACION, error);
   }
+}
+
+/**
+ * Verifica el access token localmente y después consulta a Supabase Auth si la sesión sigue
+ * abierta: un token robado deja de servir apenas se cierra la sesión o se borra la cuenta.
+ * @returns {Promise<UsuarioSesion | null>} null si el token no es válido o la sesión se cerró
+ */
+export async function obtenerUsuarioPorToken(accessToken) {
+  if (!(await esTokenBienFirmado(accessToken))) {
+    return null;
+  }
+
+  const { data, error } = await createAuthClient().auth.getUser(accessToken);
+  if (error) {
+    if (esSesionInvalida(error)) {
+      return null;
+    }
+    throw errorDelServicio(error);
+  }
+  return toUsuario(data.user);
 }
 
 /** @returns {Promise<Sesion | null>} null si el refresh token no es válido */

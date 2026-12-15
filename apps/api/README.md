@@ -43,6 +43,19 @@ todos los días a las 04:00 y borra las cuentas que pasan `ANTIGUEDAD_CUENTA_SIN
 activarse; su perfil se borra en cascada. Para ejecutarlo manualmente:
 `npm run job -w apps/api -- deleteInactiveAccounts`.
 
+## Seguridad
+
+- **Sesión**: en cada request con sesión se verifica la firma del access token y se consulta a
+  Supabase Auth si la sesión sigue abierta. Cerrar sesión, cambiar la contraseña o borrar la cuenta
+  invalida el token enseguida.
+- **Enlaces de los mails**: elegir la contraseña exige la cookie `link_proof`, una firma que la API
+  solo entrega al abrir el enlace (`utils/linkProof.js`). Una sesión común no alcanza.
+- **Caché**: todas las respuestas llevan `Cache-Control: no-store`, salvo las rutas públicas que usan
+  `cacheControl`.
+- **Eventos**: los cambios de la cuenta, los bloqueos, los límites superados, los accesos sin permiso
+  y los enlaces inválidos se registran en una línea JSON con `"type":"security"`
+  (`utils/securityLog.js`), sin mails, IPs ni tokens.
+
 ## Despliegue en Vercel
 
 La web y la API van en un mismo proyecto de Vercel, con la raíz del repo como Root Directory.
@@ -68,6 +81,14 @@ Vercel puede congelar la función apenas responde. Lo que sigue después de resp
 recuperación de contraseña y el registro de búsquedas) se lanza con `runInBackground` de
 `utils/runInBackground.js`, que usa `waitUntil` de `@vercel/functions` para que la función
 espere a que termine. Fuera de Vercel no hace nada distinto.
+
+Con `NODE_ENV=production` la API no arranca si `FRONTEND_URL` falta o no empieza con `https://`.
+Vale también para los despliegues de Preview.
+
+Las cabeceras de seguridad de la web (CSP y las que evitan que se muestre en un iframe) están en
+`vercel.json`; las de la API las pone `helmet`. Si la web empieza a cargar algo de otro dominio,
+hay que sumarlo a la CSP. Si cambia el script del tema de `apps/web/index.html`, hay que actualizar
+su hash: `securityHeaders.test.js` falla y muestra el nuevo.
 
 El cupo diario de MDBList, el de los mails de registro, los cachés y el límite de solicitudes
 por IP viven en la memoria de cada instancia de la función, así que se reinician cuando Vercel
