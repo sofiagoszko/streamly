@@ -21,6 +21,7 @@ describe('BotonFiltros', () => {
 
     const boton = screen.getByRole('button', { name: 'Filtros, 2 activos' });
     expect(boton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByText('2')).toHaveLength(1);
 
     await user.click(boton);
 

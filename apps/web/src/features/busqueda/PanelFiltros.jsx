@@ -3,7 +3,6 @@ import { Alert } from '../../components/ui/Alert.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { Select } from '../../components/ui/Select.jsx';
-import { TextButton } from '../../components/ui/TextButton.jsx';
 import { TextField } from '../../components/ui/TextField.jsx';
 import { FIELD_LABEL_CLASS_NAME } from '../../components/ui/fieldClassName.js';
 import {
@@ -36,7 +35,6 @@ export function PanelFiltros({
   onCambiarPersona,
   onCambiarNombrePersona,
   onErrorPersona,
-  onLimpiar,
 }) {
   return (
     <div
@@ -107,10 +105,7 @@ export function PanelFiltros({
         </div>
       </div>
 
-      <div className="flex flex-col-reverse items-center gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end sm:gap-5">
-        <TextButton onClick={onLimpiar} className="text-sm text-muted">
-          Limpiar
-        </TextButton>
+      <div className="flex justify-end border-t border-border pt-4">
         <Button type="submit" size="compact" fullWidth="mobile" disabled={isLoading}>
           Aplicar filtros
         </Button>

@@ -39,6 +39,8 @@ export function FormularioBusqueda({
     hayFiltrosAvanzados ||
     filtros.personaNombre.trim(),
   );
+  const mostrarFiltrosActivos =
+    filtrosActivos.length > 0 || (hayFiltrosParaLimpiar && !filtrosAbiertos);
   const hayFiltrosSinTitulo = Boolean(
     filtros.tipo || filtros.anio || filtros.soloPropias || hayFiltrosAvanzados,
   );
@@ -96,11 +98,10 @@ export function FormularioBusqueda({
           onCambiarPersona={onCambiarPersona}
           onCambiarNombrePersona={onCambiarNombrePersona}
           onErrorPersona={abrirFiltros}
-          onLimpiar={onLimpiarFiltros}
         />
       </CajaBusqueda>
       <FormError>{errorGeneral}</FormError>
-      {hayFiltrosParaLimpiar && !filtrosAbiertos && (
+      {mostrarFiltrosActivos && (
         <FiltrosActivos
           filtros={filtrosActivos}
           onQuitar={quitarFiltro}

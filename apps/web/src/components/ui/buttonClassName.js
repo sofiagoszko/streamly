@@ -18,6 +18,8 @@ const SIZES = {
     'relative size-11 shrink-0 rounded-full sm:size-auto sm:min-h-11 sm:px-5 sm:py-2',
 };
 
+const SIZES_WITH_OWN_WIDTH = new Set(['pillIconOnMobile']);
+
 const WIDTHS = {
   true: 'w-full',
   false: 'w-auto',
@@ -30,5 +32,6 @@ export function buttonClassName({
   fullWidth = true,
   className = '',
 } = {}) {
-  return `inline-flex ${WIDTHS[fullWidth]} cursor-pointer items-center justify-center gap-2 font-semibold transition-colors duration-150 ${FOCUS_RING_CLASS_NAME} active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  const width = SIZES_WITH_OWN_WIDTH.has(size) ? '' : WIDTHS[fullWidth];
+  return `inline-flex ${width} cursor-pointer items-center justify-center gap-2 font-semibold transition-colors duration-150 ${FOCUS_RING_CLASS_NAME} active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
 }

@@ -10,7 +10,7 @@ export function FiltrosActivos({ filtros, onQuitar, onLimpiar }) {
           size="md"
           variant="destacado"
           onRemove={() => onQuitar(filtro)}
-          removeLabel={`Quitar ${filtro.etiqueta}`}
+          removeLabel={`Quitar ${filtro.categoria}: ${filtro.etiqueta}`}
         >
           <span className="max-w-56 truncate">{filtro.etiqueta}</span>
         </Chip>

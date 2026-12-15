@@ -1,6 +1,6 @@
 const POSICIONES = {
   inline: '',
-  corner: 'absolute -top-1 -right-1',
+  cornerOnMobile: 'absolute -top-1 -right-1 sm:static',
 };
 
 export function CountBadge({ count, position = 'inline', className = '' }) {

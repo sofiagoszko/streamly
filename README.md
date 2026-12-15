@@ -44,6 +44,7 @@ Un buscador unificado que permite encontrar cualquier película o serie y saber,
 | Funcionalidad   | Qué ofrece                                                                                          |
 | --------------- | --------------------------------------------------------------------------------------------------- |
 | Búsqueda        | Películas y series por texto, tipo, año, género o persona (actor o director)                        |
+| Según tu ánimo  | Películas y series recomendadas según el estado de ánimo elegido                                    |
 | Detalle         | Ficha del título, puntuaciones de TMDB, IMDb y Rotten Tomatoes, reparto y títulos similares         |
 | Disponibilidad  | En qué plataformas está cada título en tu región, con enlace directo y comparación entre regiones   |
 | Watchlist       | Títulos guardados, con aviso por mail cuando uno pasa a estar disponible en tu región               |
@@ -53,14 +54,16 @@ Un buscador unificado que permite encontrar cualquier película o serie y saber,
 
 ## Equipo
 
-| Integrantes       |
-| ----------------- |
-| Sofia Lara Goszko |
-| Silvia Romero     |
-| Joaquin Montes    |
-| Pedro Fiuza       |
+STREAMLY empezó como trabajo grupal de la materia. Esto es lo que aportó cada integrante durante la cursada y sigue presente en la versión actual:
 
-> Continuado por Sofia
+| Integrante        | Contribuciones                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sofia Lara Goszko | Base del monorepo y CI, plataformas propias y su filtro en la búsqueda, enlaces directos a las plataformas, perfil y gestión de la cuenta, panel de administración, rediseño de toda la interfaz |
+| Silvia Romero     | Búsqueda con filtros, ficha del título, detección de la región por IP, watchlist, sincronización diaria de la disponibilidad                                                                     |
+| Joaquin Montes    | Plataformas disponibles en el detalle y atribución de las fuentes, comparación entre regiones, idiomas de audio y subtítulos                                                                     |
+| Pedro Fiuza       | Esquema inicial de la base, primera versión del registro, el inicio de sesión, el layout y el tema, avisos de disponibilidad por mail, búsqueda según el ánimo                                   |
+
+Desde noviembre de 2026 continúo el proyecto por mi cuenta (Sofia). En esta etapa cambié la paleta de colores, rediseñé la búsqueda, el detalle, el registro y el inicio de sesión, pasé el envío de los avisos de disponibilidad a Gmail, y sumé las puntuaciones de IMDb y Rotten Tomatoes, el reparto, los títulos similares, la activación de la cuenta por mail, el despliegue en Vercel y la publicación automática de versiones.
 
 ## Puesta en marcha
 
@@ -107,6 +110,7 @@ supabase/
 | ------------------------- | :----: | ----------------------------------------------------------------------------------------------------------------------------- |
 | `/`                       |        | Entrada: lleva al inicio de sesión o, con sesión, a `/buscar` (si trae una búsqueda, como `?q=`, va directo a `/buscar`)      |
 | `/buscar`                 |        | Búsqueda de películas y series                                                                                                |
+| `/segun-tu-animo`         |        | Películas y series según el estado de ánimo elegido y, con sesión, solo en las plataformas propias si se quiere               |
 | `/titulos/:tipo/:tmdbId`  |        | Ficha, puntuaciones, disponibilidad en la región, idiomas por plataforma, reparto, similares y, con sesión, comparar regiones |
 | `/watchlist`              |   sí   | Títulos guardados por el usuario                                                                                              |
 | `/mis-plataformas`        |   sí   | Elegir las plataformas contratadas                                                                                            |
@@ -219,6 +223,8 @@ Todas las rutas empiezan con `/api`. Las respuestas exitosas tienen la forma `{ 
 | GET    | `/busqueda/personas`                                |        | Busca personas que actúan o dirigen. Query: `q` (mínimo 2 letras)          |
 | GET    | `/busqueda/personas/:id`                            |        | Resuelve una persona que actúa o dirige por su ID                          |
 | GET    | `/busqueda/propias`                                 |   sí   | Búsqueda de títulos disponibles en las plataformas del usuario             |
+| GET    | `/busqueda/animo`                                   |        | Títulos según el estado de ánimo. Query: `animo`, `pagina`                 |
+| GET    | `/busqueda/animo/propias`                           |   sí   | Lo mismo, solo con los disponibles en las plataformas del usuario          |
 | GET    | `/titulos/destacados`                               |        | Pósters de títulos en tendencia para el fondo de las pantallas de ingreso  |
 | GET    | `/titulos/:tipo/:tmdbId`                            |        | Ficha de una película o serie (`tipo`: `pelicula` o `serie`)               |
 | GET    | `/titulos/:tipo/:tmdbId/puntuaciones`               |        | Puntuaciones de IMDb y Rotten Tomatoes                                     |

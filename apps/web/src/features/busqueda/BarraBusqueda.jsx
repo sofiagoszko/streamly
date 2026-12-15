@@ -38,7 +38,6 @@ export function BarraBusqueda({
       <Button
         type="submit"
         size="pillIconOnMobile"
-        fullWidth={false}
         loading={isLoading}
         loadingText={<span className="sr-only sm:not-sr-only">Buscando…</span>}
       >
